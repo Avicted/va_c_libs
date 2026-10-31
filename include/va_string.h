@@ -6,7 +6,7 @@
 
 //    va_string.h - stb-style C99 string toolkit
 //
-//    Version: 0.2.0
+//    Version: 0.2.1
 //
 //
 //    Usage:
@@ -309,6 +309,8 @@ extern "C"
 
 // ================== IMPLEMENTATION ==================
 #ifdef VA_STRING_IMPLEMENTATION
+#ifndef VA_STRING_IMPLEMENTED
+#define VA_STRING_IMPLEMENTED
 
 #ifndef VA_STRING_MALLOC
 #define VA_STRING_MALLOC(sz)	 malloc(sz)
@@ -1493,4 +1495,5 @@ va_cstr(va_builder_t *b)
 	return (const char *)b->data;
 }
 
+#endif // VA_STRING_IMPLEMENTED
 #endif // VA_STRING_IMPLEMENTATION
