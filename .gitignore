@@ -4,3 +4,8 @@ compile_commands.json
 .cache/
 !.vscode/
 __pycache__/
+vgcore.*
+crash-*
+leak-*
+timeout-*
+oom-*

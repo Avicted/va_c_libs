@@ -756,7 +756,8 @@ test_overflow_guards(void)
 {
 	const char *fail = NULL;
 	// A hand-made arena_t whose offsets sit at the top of the address space: nothing is dereferenced.
-	arena_t fake = {SIZE_MAX, SIZE_MAX - 1, (uint8_t *)(uintptr_t)64, 0, 0, SIZE_MAX};
+	alignas(16) static uint8_t backing[16];
+	arena_t fake = {SIZE_MAX, SIZE_MAX - 1, backing, 0, 0, SIZE_MAX};
 	if (arena_alloc_aligned(&fake, 1, 4096) != NULL)
 	{
 		fail = "alignment padding overflow accepted";
