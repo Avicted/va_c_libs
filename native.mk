@@ -250,13 +250,14 @@ test-arm:
 
 ## test-mingw@Test: the arena suite and the standards smoke test built for Windows (mingw-w64), run under wine
 MINGW_CC := x86_64-w64-mingw32-gcc
+WINE := $(or $(shell command -v wine 2>/dev/null),$(shell command -v wine64 2>/dev/null),$(wildcard /usr/lib/wine/wine64),wine)
 test-mingw:
 	@mkdir -p build/mingw
 	@echo "== mingw: test_va_arena, test_stds (wine)"
 	@$(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/test_va_arena.c -o build/mingw/test_va_arena.exe
 	@$(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/test_stds.c -o build/mingw/test_stds.exe
 	@export WINEDEBUG=-all WINEPREFIX=$$PWD/build/mingw/wine; \
-		wine build/mingw/test_va_arena.exe >/dev/null && wine build/mingw/test_stds.exe >/dev/null
+		$(WINE) build/mingw/test_va_arena.exe >/dev/null && $(WINE) build/mingw/test_stds.exe >/dev/null
 
 # ---- quality -------------------------------------------------------------------------------
 
