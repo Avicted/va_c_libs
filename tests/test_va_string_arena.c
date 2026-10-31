@@ -4,7 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
 
-/* VA_STRING_ARENA: a VaBuilder whose storage lives in a va_arena.h Arena. */
+/* VA_STRING_ARENA: a va_builder_t whose storage lives in a va_arena.h arena_t. */
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -20,10 +20,10 @@ static void
 test_arena_builder_grows_in_place(void **state)
 {
 	(void)state;
-	Arena *arena = arena_create(4096);
+	arena_t *arena = arena_create(4096);
 	assert_non_null(arena);
 
-	VaBuilder b = va_builder_arena(arena, 8);
+	va_builder_t b = va_builder_arena(arena, 8);
 	assert_non_null(b.data);
 	for (int i = 0; i < 200; i++)
 	{
@@ -40,10 +40,10 @@ static void
 test_arena_builder_survives_replace_all(void **state)
 {
 	(void)state;
-	Arena *arena = arena_create(4096);
+	arena_t *arena = arena_create(4096);
 	assert_non_null(arena);
 
-	VaBuilder b = va_builder_arena(arena, 0);
+	va_builder_t b = va_builder_arena(arena, 0);
 	assert_true(va_append(&b, VA_LIT("a-b-c")));
 	assert_true(va_replace_all(&b, VA_LIT("-"), VA_LIT("::")));
 	assert_true(va_eq(va_view(&b), VA_LIT("a::b::c")));

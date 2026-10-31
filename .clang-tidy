@@ -28,7 +28,7 @@
 # suspicious-string-compare and branch-clone fire on idiomatic C in the tests/examples/hex code
 # (strcmp(...) != 0 test style, KB()/MB() macros, nibble shifts on bytes) with nothing to act on.
 # clang-analyzer-core.NullPointerArithm and unix.Malloc report false positives on the
-# reserved-arena path (the Arena header lives inside the mmap'd region, behind va_vm_*, which
+# reserved-arena path (the arena_t header lives inside the mmap'd region, behind va_vm_*, which
 # the analyzer cannot see through); ASan and valgrind cover the same path in `make asan valgrind`.
 # insecureAPI.strcpy: the tests copy literals into buffers they just sized.
 Checks: >

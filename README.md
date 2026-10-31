@@ -5,7 +5,7 @@ Single-header (stb-style) C libraries, maintained in one place:
 | Header | What it is | Needs |
 |--------|------------|-------|
 | [`include/va_arena.h`](include/va_arena.h) | Arena allocator: fixed or reserved (`mmap`/`VirtualAlloc`) arenas, temp scopes, in-place `arena_realloc`, ASan poisoning | C99 (C11 for the aligned helpers) |
-| [`include/va_string.h`](include/va_string.h) | String views (`VaStr`), growable builders (`VaBuilder`), split/parse/search helpers, optional arena-backed builders | C99 |
+| [`include/va_string.h`](include/va_string.h) | String views (`va_str_t`), growable builders (`va_builder_t`), split/parse/search helpers, optional arena-backed builders | C99 |
 
 Use them by copying the header(s) into your project: see [docs/VENDORING.md](docs/VENDORING.md).
 In exactly one translation unit per header:
@@ -63,9 +63,9 @@ Commit subjects must follow [Conventional Commits](https://www.conventionalcommi
 - `arena_lifetimes`: a **permanent** arena for data that lives the whole program, and a **scratch**
   arena reset every frame / loop iteration: no `malloc`/`mmap` per iteration, just
   `arena_reset(scratch)`. Also shows `arena_temp_begin`/`arena_temp_end`.
-- `string_views`: `VaStr` views, no allocation: split lines, trim, `va_cut` a `key = value` config,
+- `string_views`: `va_str_t` views, no allocation: split lines, trim, `va_cut` a `key = value` config,
   parse integers / doubles / bools, slice a path.
-- `string_builder`: `VaBuilder`: `va_appendf`, `va_pad_right`, `va_join`, `va_replace_all`,
+- `string_builder`: `va_builder_t`: `va_appendf`, `va_pad_right`, `va_join`, `va_replace_all`,
   `va_to_upper`, JSON escaping and hex encoding.
 - `string_arena`: `VA_STRING_ARENA`: builders whose storage lives in a scratch arena that is reset
   every iteration.

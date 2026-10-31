@@ -21,12 +21,12 @@ static void
 test_view_construction(void **state)
 {
 	(void)state;
-	VaStr s = va_str("hello");
+	va_str_t s = va_str("hello");
 	assert_int_equal(s.len, 5);
 	assert_int_equal(va_str(NULL).len, 0);
 	assert_true(va_eq(va_strn("hello", 3), VA_LIT("hel")));
 
-	VaBuilder b = va_builder_from(VA_LIT("abc"));
+	va_builder_t b = va_builder_from(VA_LIT("abc"));
 	assert_true(va_eq(va_view(&b), VA_LIT("abc")));
 	va_builder_free(&b);
 
@@ -74,7 +74,7 @@ static void
 test_search(void **state)
 {
 	(void)state;
-	VaStr s = VA_LIT("one two one three one");
+	va_str_t s = VA_LIT("one two one three one");
 	assert_true(va_contains(s, VA_LIT("three")));
 	assert_false(va_contains(s, VA_LIT("four")));
 	assert_int_equal(va_index_of(s, VA_LIT("one")), 0);
@@ -116,8 +116,8 @@ static void
 test_split_and_tokens(void **state)
 {
 	(void)state;
-	VaStr rest = VA_LIT("a,b,,c");
-	VaStr tok;
+	va_str_t rest = VA_LIT("a,b,,c");
+	va_str_t tok;
 	const char *want[] = {"a", "b", "", "c"};
 	for (size_t i = 0; i < 4; i++)
 	{
@@ -145,14 +145,14 @@ test_split_and_tokens(void **state)
 	assert_true(va_eq(tok, VA_LIT("gamma")));
 	assert_false(va_next_token(&rest, VA_LIT(" ,;"), &tok));
 
-	VaStr before;
-	VaStr after;
+	va_str_t before;
+	va_str_t after;
 	assert_true(va_cut(VA_LIT("key=value=x"), VA_LIT("="), &before, &after));
 	assert_true(va_eq(before, VA_LIT("key")));
 	assert_true(va_eq(after, VA_LIT("value=x")));
 	assert_false(va_cut(VA_LIT("novalue"), VA_LIT("="), &before, &after));
 
-	VaStr parts[3];
+	va_str_t parts[3];
 	assert_int_equal(va_split(VA_LIT("x y z w"), ' ', parts, 3), 3);
 	assert_true(va_eq(parts[0], VA_LIT("x")));
 	assert_true(va_eq(parts[2], VA_LIT("z")));
@@ -200,7 +200,7 @@ static void
 test_builder_append(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 	assert_true(va_append(&b, VA_LIT("ab")));
 	assert_true(va_append_cstr(&b, "cd"));
 	assert_true(va_append_char(&b, 'e'));
@@ -208,7 +208,7 @@ test_builder_append(void **state)
 	assert_true(va_appendf(&b, "[%d:%s]", 7, "x"));
 	assert_string_equal(va_cstr(&b), "abcde---[7:x]");
 
-	VaStr parts[] = {VA_LIT("a"), VA_LIT("b"), VA_LIT("c")};
+	va_str_t parts[] = {VA_LIT("a"), VA_LIT("b"), VA_LIT("c")};
 	va_builder_reset(&b);
 	assert_int_equal(b.len, 0);
 	assert_true(va_join(&b, parts, 3, VA_LIT(", ")));
@@ -230,7 +230,7 @@ static void
 test_builder_transforms(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder_from(VA_LIT("Hello, World"));
+	va_builder_t b = va_builder_from(VA_LIT("Hello, World"));
 	va_to_upper(&b);
 	assert_string_equal(va_cstr(&b), "HELLO, WORLD");
 	va_to_lower(&b);
@@ -258,9 +258,9 @@ test_robust_against_misuse(void **state)
 	assert_false(va_append(NULL, VA_LIT("x")));
 	assert_false(va_append_cstr(NULL, "x"));
 	assert_false(va_appendf(NULL, "x"));
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 	assert_true(va_append(&b, VA_LIT("")));
-	assert_false(va_append(&b, (VaStr){NULL, 3}));
+	assert_false(va_append(&b, (va_str_t){NULL, 3}));
 	assert_true(va_replace_all(&b, VA_LIT("a"), VA_LIT("b"))); /* empty builder */
 	va_builder_free(&b);
 	va_builder_free(NULL);

@@ -28,14 +28,14 @@
 //        #include "va_string.h"
 //
 //
-//    VaStr (view):
+//    va_str_t (view):
 //    - Non-owning slice: pointer + length. NOT guaranteed NUL-terminated.
 //    - All view operations are zero-allocation.
 //    - Use VA_LIT("literal") for compile-time construction from string
 //    literals.
 //    - Use VA_FMT(v) with printf: printf("%.*s", VA_FMT(v))
 //
-//    VaBuilder (owning string):
+//    va_builder_t (owning string):
 //    - Growable, heap-allocated, always NUL-terminated.
 //    - Mutating functions return bool; false means allocation failure.
 //    - Free with va_builder_free().
@@ -43,12 +43,12 @@
 //
 //    Split iterators (va_split_next, va_split_next_str):
 //    - Signal completion by setting rest->data = NULL after the last token.
-//    - Initialize rest to a valid VaStr (non-NULL data) before iterating.
+//    - Initialize rest to a valid va_str_t (non-NULL data) before iterating.
 //
 //    Arena-backed builders (opt-in):
 //    - Define VA_STRING_ARENA before including this header (and in the implementation
 //      TU) and link va_arena.h's implementation. va_builder_arena() then creates a
-//      builder whose storage lives in an Arena: growth uses arena_realloc (in place
+//      builder whose storage lives in an arena_t: growth uses arena_realloc (in place
 //      while the builder is the arena's most recent allocation), and va_builder_free
 //      is a no-op -- the arena owns the memory. Do not interleave other allocations
 //      with a growing arena builder if you want in-place growth.
@@ -65,7 +65,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define VA_LIT(s) ((VaStr){(s), sizeof(s) - 1})
+#define VA_LIT(s) ((va_str_t){(s), sizeof(s) - 1})
 #define VA_FMT(v) (int)(v).len, (v).data
 
 #if defined(__MINGW32__)
@@ -81,225 +81,225 @@ extern "C"
 {
 #endif
 
-	typedef struct VaStr
+	typedef struct va_str
 	{
 		const char *data;
 		size_t len;
-	} VaStr;
+	} va_str_t;
 
-	struct Arena;
+	struct arena;
 
-	typedef struct VaBuilder
+	typedef struct va_builder
 	{
 		char *data;
 		size_t len;
 		size_t cap;
-		struct Arena *arena; /* NULL: heap-backed. Set only by va_builder_arena. */
-	} VaBuilder;
+		struct arena *arena; /* NULL: heap-backed. Set only by va_builder_arena. */
+	} va_builder_t;
 
 	/* --- View construction --- */
 
-	VaStr
+	va_str_t
 	va_str(const char *cstr);
 
-	VaStr
+	va_str_t
 	va_strn(const char *p, size_t n);
 
-	VaStr
-	va_view(const VaBuilder *b);
+	va_str_t
+	va_view(const va_builder_t *b);
 
 	size_t
-	va_copy_to(VaStr s, char *out, size_t out_size);
+	va_copy_to(va_str_t s, char *out, size_t out_size);
 
 	char *
-	va_dup(VaStr s);
+	va_dup(va_str_t s);
 
 	/* --- Comparison & search --- */
 
 	bool
-	va_eq(VaStr a, VaStr b);
+	va_eq(va_str_t a, va_str_t b);
 
 	bool
-	va_eq_ci(VaStr a, VaStr b);
+	va_eq_ci(va_str_t a, va_str_t b);
 
 	int
-	va_cmp(VaStr a, VaStr b);
+	va_cmp(va_str_t a, va_str_t b);
 
 	bool
-	va_starts_with(VaStr s, VaStr prefix);
+	va_starts_with(va_str_t s, va_str_t prefix);
 
 	bool
-	va_ends_with(VaStr s, VaStr suffix);
+	va_ends_with(va_str_t s, va_str_t suffix);
 
 	bool
-	va_contains(VaStr s, VaStr needle);
+	va_contains(va_str_t s, va_str_t needle);
 
 	long
-	va_index_of(VaStr s, VaStr needle);
+	va_index_of(va_str_t s, va_str_t needle);
 
 	long
-	va_last_index_of(VaStr s, VaStr needle);
+	va_last_index_of(va_str_t s, va_str_t needle);
 
 	long
-	va_index_of_char(VaStr s, char c);
+	va_index_of_char(va_str_t s, char c);
 
 	size_t
-	va_count(VaStr s, VaStr needle);
+	va_count(va_str_t s, va_str_t needle);
 
 	/* --- Trim / slice / strip --- */
 
-	VaStr
-	va_trim(VaStr s);
+	va_str_t
+	va_trim(va_str_t s);
 
-	VaStr
-	va_trim_left(VaStr s);
+	va_str_t
+	va_trim_left(va_str_t s);
 
-	VaStr
-	va_trim_right(VaStr s);
+	va_str_t
+	va_trim_right(va_str_t s);
 
-	VaStr
-	va_trim_chars(VaStr s, VaStr set);
+	va_str_t
+	va_trim_chars(va_str_t s, va_str_t set);
 
-	VaStr
-	va_substr(VaStr s, size_t start, size_t len);
+	va_str_t
+	va_substr(va_str_t s, size_t start, size_t len);
 
-	VaStr
-	va_slice(VaStr s, size_t start, size_t end);
+	va_str_t
+	va_slice(va_str_t s, size_t start, size_t end);
 
-	VaStr
-	va_strip_prefix(VaStr s, VaStr prefix);
+	va_str_t
+	va_strip_prefix(va_str_t s, va_str_t prefix);
 
-	VaStr
-	va_strip_suffix(VaStr s, VaStr suffix);
+	va_str_t
+	va_strip_suffix(va_str_t s, va_str_t suffix);
 
 	/* --- Split / tokenize --- */
 
 	bool
-	va_split_next(VaStr *rest, char sep, VaStr *out);
+	va_split_next(va_str_t *rest, char sep, va_str_t *out);
 
 	bool
-	va_split_next_str(VaStr *rest, VaStr sep, VaStr *out);
+	va_split_next_str(va_str_t *rest, va_str_t sep, va_str_t *out);
 
 	bool
-	va_next_token(VaStr *rest, VaStr seps, VaStr *out);
+	va_next_token(va_str_t *rest, va_str_t seps, va_str_t *out);
 
 	bool
-	va_cut(VaStr s, VaStr sep, VaStr *before, VaStr *after);
+	va_cut(va_str_t s, va_str_t sep, va_str_t *before, va_str_t *after);
 
 	size_t
-	va_split(VaStr s, char sep, VaStr *out, size_t max);
+	va_split(va_str_t s, char sep, va_str_t *out, size_t max);
 
 	/* --- Parsing --- */
 
 	bool
-	va_parse_int(VaStr s, long *out);
+	va_parse_int(va_str_t s, long *out);
 
 	bool
-	va_parse_i32(VaStr s, int32_t *out);
+	va_parse_i32(va_str_t s, int32_t *out);
 
 	/* Strict integer in the given base (0 = C prefixes: 0x.., 0..). Surrounding
 	 * whitespace is allowed; anything else, or overflow, is false. */
 	bool
-	va_parse_long(VaStr s, int base, long *out);
+	va_parse_long(va_str_t s, int base, long *out);
 
 	bool
-	va_parse_float(VaStr s, float *out);
+	va_parse_float(va_str_t s, float *out);
 
 	bool
-	va_parse_double(VaStr s, double *out);
+	va_parse_double(va_str_t s, double *out);
 
 	bool
-	va_parse_bool(VaStr s, bool *out);
+	va_parse_bool(va_str_t s, bool *out);
 
 	/* --- Builder lifecycle --- */
 
-	VaBuilder
+	va_builder_t
 	va_builder(void);
 
-	VaBuilder
+	va_builder_t
 	va_builder_cap(size_t cap);
 
-	VaBuilder
-	va_builder_from(VaStr s);
+	va_builder_t
+	va_builder_from(va_str_t s);
 
 	void
-	va_builder_free(VaBuilder *b);
+	va_builder_free(va_builder_t *b);
 
 	void
-	va_builder_reset(VaBuilder *b);
+	va_builder_reset(va_builder_t *b);
 
 #ifdef VA_STRING_ARENA
 	/* Arena-backed builder; see "Arena-backed builders" above. cap is a hint. */
-	VaBuilder
-	va_builder_arena(struct Arena *arena, size_t cap);
+	va_builder_t
+	va_builder_arena(struct arena *arena, size_t cap);
 #endif
 
 	bool
-	va_reserve(VaBuilder *b, size_t additional);
+	va_reserve(va_builder_t *b, size_t additional);
 
 	/* --- Builder append --- */
 
 	bool
-	va_append(VaBuilder *b, VaStr s);
+	va_append(va_builder_t *b, va_str_t s);
 
 	bool
-	va_append_cstr(VaBuilder *b, const char *s);
+	va_append_cstr(va_builder_t *b, const char *s);
 
 	bool
-	va_append_char(VaBuilder *b, char c);
+	va_append_char(va_builder_t *b, char c);
 
 	bool
-	va_append_repeat(VaBuilder *b, char c, size_t n);
+	va_append_repeat(va_builder_t *b, char c, size_t n);
 
 	bool
-	va_appendf(VaBuilder *b, const char *fmt, ...) VA_STRING_PRINTF(2, 3);
+	va_appendf(va_builder_t *b, const char *fmt, ...) VA_STRING_PRINTF(2, 3);
 
 	bool
-	va_join(VaBuilder *b, const VaStr *parts, size_t count, VaStr sep);
+	va_join(va_builder_t *b, const va_str_t *parts, size_t count, va_str_t sep);
 
 	/* Appends len bytes as lowercase hex, two digits per byte, no separators. */
 	bool
-	va_append_hex(VaBuilder *b, const void *data, size_t len);
+	va_append_hex(va_builder_t *b, const void *data, size_t len);
 
 	/* Appends s escaped for the inside of a JSON string (no surrounding quotes):
 	 * " \ and control characters are escaped; bytes >= 0x80 pass through. */
 	bool
-	va_append_json_escaped(VaBuilder *b, VaStr s);
+	va_append_json_escaped(va_builder_t *b, va_str_t s);
 
 	/* Appends s with C escapes decoded: \n \r \t \0 \\ \" \' \xHH.
 	 * False on allocation failure or a malformed/unknown escape; b may then hold
 	 * a partial result (reset it). */
 	bool
-	va_append_unescaped(VaBuilder *b, VaStr s);
+	va_append_unescaped(va_builder_t *b, va_str_t s);
 
 	/* Appends the bytes of hex text: digit pairs, either case, optionally separated by
 	 * whitespace, ',' or ':', each optionally 0x-prefixed ("01 03 0x00", "de:ad:BE:EF").
 	 * The inverse of va_append_hex. False on allocation failure, a non-hex character or an
 	 * odd digit count (also a separator splitting a pair); b may then hold a partial result. */
 	bool
-	va_append_hex_decoded(VaBuilder *b, VaStr s);
+	va_append_hex_decoded(va_builder_t *b, va_str_t s);
 
 	/* --- Builder transform (ASCII) --- */
 
 	void
-	va_to_upper(VaBuilder *b);
+	va_to_upper(va_builder_t *b);
 
 	void
-	va_to_lower(VaBuilder *b);
+	va_to_lower(va_builder_t *b);
 
 	void
-	va_reverse(VaBuilder *b);
+	va_reverse(va_builder_t *b);
 
 	bool
-	va_replace_all(VaBuilder *b, VaStr from, VaStr to);
+	va_replace_all(va_builder_t *b, va_str_t from, va_str_t to);
 
 	bool
-	va_pad_right(VaBuilder *b, size_t width, char fill);
+	va_pad_right(va_builder_t *b, size_t width, char fill);
 
 	/* --- Builder access --- */
 
 	const char *
-	va_cstr(VaBuilder *b);
+	va_cstr(va_builder_t *b);
 
 #ifdef __cplusplus
 }
@@ -346,10 +346,10 @@ va__to_upper_c(char c)
 
 /* ---- view construction ---- */
 
-VaStr
+va_str_t
 va_str(const char *cstr)
 {
-	VaStr s = {0};
+	va_str_t s = {0};
 	if (cstr)
 	{
 		s.data = cstr;
@@ -358,19 +358,19 @@ va_str(const char *cstr)
 	return s;
 }
 
-VaStr
+va_str_t
 va_strn(const char *p, size_t n)
 {
-	VaStr s;
+	va_str_t s;
 	s.data = p;
 	s.len = n;
 	return s;
 }
 
-VaStr
-va_view(const VaBuilder *b)
+va_str_t
+va_view(const va_builder_t *b)
 {
-	VaStr s = {0};
+	va_str_t s = {0};
 	if (b && b->data)
 	{
 		s.data = b->data;
@@ -380,7 +380,7 @@ va_view(const VaBuilder *b)
 }
 
 size_t
-va_copy_to(VaStr s, char *out, size_t out_size)
+va_copy_to(va_str_t s, char *out, size_t out_size)
 {
 	if (!out || out_size == 0)
 	{
@@ -396,7 +396,7 @@ va_copy_to(VaStr s, char *out, size_t out_size)
 }
 
 char *
-va_dup(VaStr s)
+va_dup(va_str_t s)
 {
 	char *p = (char *)VA_STRING_MALLOC(s.len + 1);
 	if (!p)
@@ -414,7 +414,7 @@ va_dup(VaStr s)
 /* ---- comparison & search ---- */
 
 bool
-va_eq(VaStr a, VaStr b)
+va_eq(va_str_t a, va_str_t b)
 {
 	if (a.len != b.len)
 	{
@@ -428,7 +428,7 @@ va_eq(VaStr a, VaStr b)
 }
 
 bool
-va_eq_ci(VaStr a, VaStr b)
+va_eq_ci(va_str_t a, va_str_t b)
 {
 	if (a.len != b.len)
 	{
@@ -445,7 +445,7 @@ va_eq_ci(VaStr a, VaStr b)
 }
 
 int
-va_cmp(VaStr a, VaStr b)
+va_cmp(va_str_t a, va_str_t b)
 {
 	size_t min_len = a.len < b.len ? a.len : b.len;
 	if (min_len > 0)
@@ -468,7 +468,7 @@ va_cmp(VaStr a, VaStr b)
 }
 
 bool
-va_starts_with(VaStr s, VaStr prefix)
+va_starts_with(va_str_t s, va_str_t prefix)
 {
 	if (prefix.len > s.len)
 	{
@@ -482,7 +482,7 @@ va_starts_with(VaStr s, VaStr prefix)
 }
 
 bool
-va_ends_with(VaStr s, VaStr suffix)
+va_ends_with(va_str_t s, va_str_t suffix)
 {
 	if (suffix.len > s.len)
 	{
@@ -496,13 +496,13 @@ va_ends_with(VaStr s, VaStr suffix)
 }
 
 bool
-va_contains(VaStr s, VaStr needle)
+va_contains(va_str_t s, va_str_t needle)
 {
 	return va_index_of(s, needle) >= 0;
 }
 
 long
-va_index_of(VaStr s, VaStr needle)
+va_index_of(va_str_t s, va_str_t needle)
 {
 	if (needle.len == 0)
 	{
@@ -524,7 +524,7 @@ va_index_of(VaStr s, VaStr needle)
 }
 
 long
-va_last_index_of(VaStr s, VaStr needle)
+va_last_index_of(va_str_t s, va_str_t needle)
 {
 	if (needle.len == 0)
 	{
@@ -546,7 +546,7 @@ va_last_index_of(VaStr s, VaStr needle)
 }
 
 long
-va_index_of_char(VaStr s, char c)
+va_index_of_char(va_str_t s, char c)
 {
 	for (size_t i = 0; i < s.len; i++)
 	{
@@ -559,7 +559,7 @@ va_index_of_char(VaStr s, char c)
 }
 
 size_t
-va_count(VaStr s, VaStr needle)
+va_count(va_str_t s, va_str_t needle)
 {
 	if (needle.len == 0 || needle.len > s.len)
 	{
@@ -585,8 +585,8 @@ va_count(VaStr s, VaStr needle)
 
 /* ---- trim / slice / strip ---- */
 
-VaStr
-va_trim_left(VaStr s)
+va_str_t
+va_trim_left(va_str_t s)
 {
 	while (s.len > 0 && va__is_ws(s.data[0]))
 	{
@@ -596,8 +596,8 @@ va_trim_left(VaStr s)
 	return s;
 }
 
-VaStr
-va_trim_right(VaStr s)
+va_str_t
+va_trim_right(va_str_t s)
 {
 	while (s.len > 0 && va__is_ws(s.data[s.len - 1]))
 	{
@@ -606,14 +606,14 @@ va_trim_right(VaStr s)
 	return s;
 }
 
-VaStr
-va_trim(VaStr s)
+va_str_t
+va_trim(va_str_t s)
 {
 	return va_trim_right(va_trim_left(s));
 }
 
-VaStr
-va_trim_chars(VaStr s, VaStr set)
+va_str_t
+va_trim_chars(va_str_t s, va_str_t set)
 {
 	while (s.len > 0 && va_index_of_char(set, s.data[0]) >= 0)
 	{
@@ -627,12 +627,12 @@ va_trim_chars(VaStr s, VaStr set)
 	return s;
 }
 
-VaStr
-va_substr(VaStr s, size_t start, size_t len)
+va_str_t
+va_substr(va_str_t s, size_t start, size_t len)
 {
 	if (start >= s.len)
 	{
-		VaStr empty = {s.data ? s.data + s.len : NULL, 0};
+		va_str_t empty = {s.data ? s.data + s.len : NULL, 0};
 		return empty;
 	}
 	size_t avail = s.len - start;
@@ -640,14 +640,14 @@ va_substr(VaStr s, size_t start, size_t len)
 	{
 		len = avail;
 	}
-	VaStr r;
+	va_str_t r;
 	r.data = s.data + start;
 	r.len = len;
 	return r;
 }
 
-VaStr
-va_slice(VaStr s, size_t start, size_t end)
+va_str_t
+va_slice(va_str_t s, size_t start, size_t end)
 {
 	if (start > s.len)
 	{
@@ -661,33 +661,33 @@ va_slice(VaStr s, size_t start, size_t end)
 	{
 		end = start;
 	}
-	VaStr r;
+	va_str_t r;
 	r.data = s.data + start;
 	r.len = end - start;
 	return r;
 }
 
-VaStr
-va_strip_prefix(VaStr s, VaStr prefix)
+va_str_t
+va_strip_prefix(va_str_t s, va_str_t prefix)
 {
 	if (!va_starts_with(s, prefix))
 	{
 		return s;
 	}
-	VaStr r;
+	va_str_t r;
 	r.data = s.data + prefix.len;
 	r.len = s.len - prefix.len;
 	return r;
 }
 
-VaStr
-va_strip_suffix(VaStr s, VaStr suffix)
+va_str_t
+va_strip_suffix(va_str_t s, va_str_t suffix)
 {
 	if (!va_ends_with(s, suffix))
 	{
 		return s;
 	}
-	VaStr r;
+	va_str_t r;
 	r.data = s.data;
 	r.len = s.len - suffix.len;
 	return r;
@@ -696,7 +696,7 @@ va_strip_suffix(VaStr s, VaStr suffix)
 /* ---- split / tokenize ---- */
 
 bool
-va_split_next(VaStr *rest, char sep, VaStr *out)
+va_split_next(va_str_t *rest, char sep, va_str_t *out)
 {
 	if (!rest || !out || !rest->data)
 	{
@@ -720,7 +720,7 @@ va_split_next(VaStr *rest, char sep, VaStr *out)
 }
 
 bool
-va_split_next_str(VaStr *rest, VaStr sep, VaStr *out)
+va_split_next_str(va_str_t *rest, va_str_t sep, va_str_t *out)
 {
 	if (!rest || !out || sep.len == 0 || !rest->data)
 	{
@@ -744,7 +744,7 @@ va_split_next_str(VaStr *rest, VaStr sep, VaStr *out)
 }
 
 bool
-va_next_token(VaStr *rest, VaStr seps, VaStr *out)
+va_next_token(va_str_t *rest, va_str_t seps, va_str_t *out)
 {
 	if (!rest || !out)
 	{
@@ -772,7 +772,7 @@ va_next_token(VaStr *rest, VaStr seps, VaStr *out)
 }
 
 bool
-va_cut(VaStr s, VaStr sep, VaStr *before, VaStr *after)
+va_cut(va_str_t s, va_str_t sep, va_str_t *before, va_str_t *after)
 {
 	long idx = va_index_of(s, sep);
 	if (idx < 0)
@@ -802,15 +802,15 @@ va_cut(VaStr s, VaStr sep, VaStr *before, VaStr *after)
 }
 
 size_t
-va_split(VaStr s, char sep, VaStr *out, size_t max)
+va_split(va_str_t s, char sep, va_str_t *out, size_t max)
 {
 	if (!out || max == 0)
 	{
 		return 0;
 	}
 	size_t n = 0;
-	VaStr rest = s;
-	VaStr tok;
+	va_str_t rest = s;
+	va_str_t tok;
 	while (n < max && va_split_next(&rest, sep, &tok))
 	{
 		out[n++] = tok;
@@ -821,13 +821,13 @@ va_split(VaStr s, char sep, VaStr *out, size_t max)
 /* ---- parsing ---- */
 
 bool
-va_parse_int(VaStr s, long *out)
+va_parse_int(va_str_t s, long *out)
 {
 	return va_parse_long(s, 10, out);
 }
 
 bool
-va_parse_long(VaStr s, int base, long *out)
+va_parse_long(va_str_t s, int base, long *out)
 {
 	s = va_trim(s);
 	if (s.len == 0 || s.len > 63)
@@ -853,7 +853,7 @@ va_parse_long(VaStr s, int base, long *out)
 }
 
 bool
-va_parse_i32(VaStr s, int32_t *out)
+va_parse_i32(va_str_t s, int32_t *out)
 {
 	long val;
 	if (!va_parse_int(s, &val))
@@ -872,7 +872,7 @@ va_parse_i32(VaStr s, int32_t *out)
 }
 
 bool
-va_parse_double(VaStr s, double *out)
+va_parse_double(va_str_t s, double *out)
 {
 	s = va_trim(s);
 	if (s.len == 0 || s.len > 63)
@@ -898,7 +898,7 @@ va_parse_double(VaStr s, double *out)
 }
 
 bool
-va_parse_float(VaStr s, float *out)
+va_parse_float(va_str_t s, float *out)
 {
 	double val;
 	if (!va_parse_double(s, &val))
@@ -913,7 +913,7 @@ va_parse_float(VaStr s, float *out)
 }
 
 bool
-va_parse_bool(VaStr s, bool *out)
+va_parse_bool(va_str_t s, bool *out)
 {
 	s = va_trim(s);
 	bool val;
@@ -938,17 +938,17 @@ va_parse_bool(VaStr s, bool *out)
 
 /* ---- builder ---- */
 
-VaBuilder
+va_builder_t
 va_builder(void)
 {
-	VaBuilder b = {0};
+	va_builder_t b = {0};
 	return b;
 }
 
-VaBuilder
+va_builder_t
 va_builder_cap(size_t cap)
 {
-	VaBuilder b = {0};
+	va_builder_t b = {0};
 	if (cap > SIZE_MAX - 1)
 	{
 		return b;
@@ -964,10 +964,10 @@ va_builder_cap(size_t cap)
 }
 
 #ifdef VA_STRING_ARENA
-VaBuilder
-va_builder_arena(struct Arena *arena, size_t cap)
+va_builder_t
+va_builder_arena(struct arena *arena, size_t cap)
 {
-	VaBuilder b = {0};
+	va_builder_t b = {0};
 	b.arena = arena;
 	if (cap > 0)
 	{
@@ -977,10 +977,10 @@ va_builder_arena(struct Arena *arena, size_t cap)
 }
 #endif
 
-VaBuilder
-va_builder_from(VaStr s)
+va_builder_t
+va_builder_from(va_str_t s)
 {
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 	if (s.len > 0)
 	{
 		va_append(&b, s);
@@ -989,7 +989,7 @@ va_builder_from(VaStr s)
 }
 
 void
-va_builder_free(VaBuilder *b)
+va_builder_free(va_builder_t *b)
 {
 	if (b && b->data)
 	{
@@ -1004,7 +1004,7 @@ va_builder_free(VaBuilder *b)
 }
 
 void
-va_builder_reset(VaBuilder *b)
+va_builder_reset(va_builder_t *b)
 {
 	if (b && b->data)
 	{
@@ -1014,7 +1014,7 @@ va_builder_reset(VaBuilder *b)
 }
 
 bool
-va_reserve(VaBuilder *b, size_t additional)
+va_reserve(va_builder_t *b, size_t additional)
 {
 	if (!b)
 	{
@@ -1066,7 +1066,7 @@ va_reserve(VaBuilder *b, size_t additional)
 /* ---- builder append ---- */
 
 bool
-va_append(VaBuilder *b, VaStr s)
+va_append(va_builder_t *b, va_str_t s)
 {
 	if (!b)
 	{
@@ -1091,7 +1091,7 @@ va_append(VaBuilder *b, VaStr s)
 }
 
 bool
-va_append_cstr(VaBuilder *b, const char *s)
+va_append_cstr(va_builder_t *b, const char *s)
 {
 	if (!s)
 	{
@@ -1101,7 +1101,7 @@ va_append_cstr(VaBuilder *b, const char *s)
 }
 
 bool
-va_append_char(VaBuilder *b, char c)
+va_append_char(va_builder_t *b, char c)
 {
 	if (!b)
 	{
@@ -1117,7 +1117,7 @@ va_append_char(VaBuilder *b, char c)
 }
 
 bool
-va_append_repeat(VaBuilder *b, char c, size_t n)
+va_append_repeat(va_builder_t *b, char c, size_t n)
 {
 	if (!b || n == 0)
 	{
@@ -1134,7 +1134,7 @@ va_append_repeat(VaBuilder *b, char c, size_t n)
 }
 
 bool
-va_appendf(VaBuilder *b, const char *fmt, ...)
+va_appendf(va_builder_t *b, const char *fmt, ...)
 {
 	if (!b || !fmt)
 	{
@@ -1160,7 +1160,7 @@ va_appendf(VaBuilder *b, const char *fmt, ...)
 }
 
 bool
-va_join(VaBuilder *b, const VaStr *parts, size_t count, VaStr sep)
+va_join(va_builder_t *b, const va_str_t *parts, size_t count, va_str_t sep)
 {
 	if (!b || !parts || count == 0)
 	{
@@ -1184,7 +1184,7 @@ va_join(VaBuilder *b, const VaStr *parts, size_t count, VaStr sep)
 }
 
 bool
-va_append_hex(VaBuilder *b, const void *data, size_t len)
+va_append_hex(va_builder_t *b, const void *data, size_t len)
 {
 	static const char digits[] = "0123456789abcdef";
 	if (!b || (len > 0 && !data))
@@ -1206,7 +1206,7 @@ va_append_hex(VaBuilder *b, const void *data, size_t len)
 }
 
 bool
-va_append_json_escaped(VaBuilder *b, VaStr s)
+va_append_json_escaped(va_builder_t *b, va_str_t s)
 {
 	if (!b)
 	{
@@ -1270,7 +1270,7 @@ va__hex_val(char c)
 }
 
 bool
-va_append_unescaped(VaBuilder *b, VaStr s)
+va_append_unescaped(va_builder_t *b, va_str_t s)
 {
 	if (!b)
 	{
@@ -1334,7 +1334,7 @@ va_append_unescaped(VaBuilder *b, VaStr s)
 }
 
 bool
-va_append_hex_decoded(VaBuilder *b, VaStr s)
+va_append_hex_decoded(va_builder_t *b, va_str_t s)
 {
 	if (!b || (s.len > 0 && !s.data))
 	{
@@ -1383,7 +1383,7 @@ va_append_hex_decoded(VaBuilder *b, VaStr s)
 /* ---- builder transform ---- */
 
 void
-va_to_upper(VaBuilder *b)
+va_to_upper(va_builder_t *b)
 {
 	if (!b || !b->data)
 	{
@@ -1396,7 +1396,7 @@ va_to_upper(VaBuilder *b)
 }
 
 void
-va_to_lower(VaBuilder *b)
+va_to_lower(va_builder_t *b)
 {
 	if (!b || !b->data)
 	{
@@ -1409,7 +1409,7 @@ va_to_lower(VaBuilder *b)
 }
 
 void
-va_reverse(VaBuilder *b)
+va_reverse(va_builder_t *b)
 {
 	if (!b || b->len < 2)
 	{
@@ -1428,7 +1428,7 @@ va_reverse(VaBuilder *b)
 }
 
 bool
-va_replace_all(VaBuilder *b, VaStr from, VaStr to)
+va_replace_all(va_builder_t *b, va_str_t from, va_str_t to)
 {
 	if (!b || from.len == 0)
 	{
@@ -1438,12 +1438,12 @@ va_replace_all(VaBuilder *b, VaStr from, VaStr to)
 	{
 		return true; /* no buffer, or nothing in it: nothing to replace */
 	}
-	VaStr src = {b->data, b->len};
+	va_str_t src = {b->data, b->len};
 	if (!va_contains(src, from))
 	{
 		return true;
 	}
-	VaBuilder result = va_builder();
+	va_builder_t result = va_builder();
 	result.arena = b->arena;
 	while (src.len > 0)
 	{
@@ -1457,7 +1457,7 @@ va_replace_all(VaBuilder *b, VaStr from, VaStr to)
 			}
 			break;
 		}
-		VaStr chunk = {src.data, (size_t)idx};
+		va_str_t chunk = {src.data, (size_t)idx};
 		if (!va_append(&result, chunk) || !va_append(&result, to))
 		{
 			va_builder_free(&result);
@@ -1472,7 +1472,7 @@ va_replace_all(VaBuilder *b, VaStr from, VaStr to)
 }
 
 bool
-va_pad_right(VaBuilder *b, size_t width, char fill)
+va_pad_right(va_builder_t *b, size_t width, char fill)
 {
 	if (!b || b->len >= width)
 	{
@@ -1484,7 +1484,7 @@ va_pad_right(VaBuilder *b, size_t width, char fill)
 /* ---- builder access ---- */
 
 const char *
-va_cstr(VaBuilder *b)
+va_cstr(va_builder_t *b)
 {
 	if (!b || !b->data)
 	{

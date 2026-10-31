@@ -44,10 +44,10 @@ int
 main(void)
 {
 	/* ---- permanent arena: whole-program lifetime ---------------------------------------- */
-	Arena *permanent = arena_create(MB(1));
+	arena_t *permanent = arena_create(MB(1));
 
 	/* ---- scratch arena: one frame / iteration, sized for the worst frame ---------------- */
-	Arena *scratch = arena_create(KB(64));
+	arena_t *scratch = arena_create(KB(64));
 	if (!permanent || !scratch)
 	{
 		fprintf(stderr, "Failed to create arenas\n");
@@ -116,7 +116,7 @@ main(void)
 	/* Need a scratch *inside* a frame, e.g. in a helper? A temp scope frees just that part and
 	 * leaves earlier allocations of the frame alone. */
 	char *keep = arena_strdup(scratch, "kept for the rest of the frame");
-	ArenaTemp temp = arena_temp_begin(scratch);
+	arena_temp_t temp = arena_temp_begin(scratch);
 
 	char *tmp = arena_printf(scratch, "temporary %d", 42);
 

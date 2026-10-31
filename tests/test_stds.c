@@ -18,7 +18,7 @@
 int
 main(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	if (arena == NULL)
 	{
 		return 1;
@@ -27,7 +27,7 @@ main(void)
 	int ok = p != NULL && strcmp(p, "arena") == 0;
 	arena_destroy(&arena);
 
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 	ok = ok && va_append(&b, VA_LIT("  va_string  ")) && va_eq(va_trim(va_view(&b)), VA_LIT("va_string"));
 	va_builder_free(&b);
 

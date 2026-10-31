@@ -20,7 +20,7 @@ main(void)
 {
 	printf("va_c_arena - Arena Memory Management Example\n\n");
 
-	Arena *arena = arena_create(ARENA_SIZE);
+	arena_t *arena = arena_create(ARENA_SIZE);
 	if (!arena)
 	{
 		fprintf(stderr, "Failed to create arena\n");

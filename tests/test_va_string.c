@@ -52,7 +52,7 @@ static void
 test_append_hex(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 	const uint8_t data[] = {0x00, 0x0A, 0xFF, 0x7E};
 
 	assert_true(va_append_hex(&b, data, sizeof data));
@@ -67,12 +67,12 @@ test_append_hex_decoded(void **state)
 {
 	(void)state;
 	const uint8_t want[] = {0x01, 0x03, 0x00, 0xAB, 0xFF};
-	const VaStr good[] = {VA_LIT("010300abff"), VA_LIT("01 03 00 AB ff"), VA_LIT("0x01,0x03:0x00\tAb\r\nFF"),
-						  VA_LIT("  01 03 00 ab ff  ")};
+	const va_str_t good[] = {VA_LIT("010300abff"), VA_LIT("01 03 00 AB ff"), VA_LIT("0x01,0x03:0x00\tAb\r\nFF"),
+							 VA_LIT("  01 03 00 ab ff  ")};
 
 	for (size_t i = 0; i < sizeof good / sizeof good[0]; i++)
 	{
-		VaBuilder b = va_builder();
+		va_builder_t b = va_builder();
 		assert_true(va_append_hex_decoded(&b, good[i]));
 		assert_int_equal(b.len, sizeof want);
 		assert_memory_equal(b.data, want, sizeof want);
@@ -81,8 +81,8 @@ test_append_hex_decoded(void **state)
 
 	/* round trip with the encoder, including a NUL byte */
 	const uint8_t raw[] = {0x00, 0x7F, 0x80, 0xFE};
-	VaBuilder hex = va_builder();
-	VaBuilder back = va_builder();
+	va_builder_t hex = va_builder();
+	va_builder_t back = va_builder();
 	assert_true(va_append_hex(&hex, raw, sizeof raw));
 	assert_true(va_append_hex_decoded(&back, va_view(&hex)));
 	assert_int_equal(back.len, sizeof raw);
@@ -95,21 +95,21 @@ static void
 test_append_hex_decoded_edges(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 
 	/* empty input is fine and appends nothing; NULL data with len 0 too */
 	assert_true(va_append_hex_decoded(&b, VA_LIT("")));
-	assert_true(va_append_hex_decoded(&b, (VaStr){NULL, 0}));
+	assert_true(va_append_hex_decoded(&b, (va_str_t){NULL, 0}));
 	assert_int_equal(b.len, 0);
-	assert_false(va_append_hex_decoded(&b, (VaStr){NULL, 2}));
+	assert_false(va_append_hex_decoded(&b, (va_str_t){NULL, 2}));
 	assert_false(va_append_hex_decoded(NULL, VA_LIT("00")));
 	va_builder_free(&b);
 
-	const VaStr bad[] = {VA_LIT("0"),  VA_LIT("012"), VA_LIT("0 1"), VA_LIT("zz"), VA_LIT("0g"),
-						 VA_LIT("0x"), VA_LIT("0x0"), VA_LIT("x01"), VA_LIT("-1"), VA_LIT("01 0x")};
+	const va_str_t bad[] = {VA_LIT("0"),  VA_LIT("012"), VA_LIT("0 1"), VA_LIT("zz"), VA_LIT("0g"),
+							VA_LIT("0x"), VA_LIT("0x0"), VA_LIT("x01"), VA_LIT("-1"), VA_LIT("01 0x")};
 	for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
 	{
-		VaBuilder r = va_builder();
+		va_builder_t r = va_builder();
 		assert_false(va_append_hex_decoded(&r, bad[i]));
 		va_builder_free(&r);
 	}
@@ -119,7 +119,7 @@ static void
 test_append_json_escaped(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 
 	assert_true(va_append_json_escaped(&b, VA_LIT("a\"b\\c\n\r\t\x01z")));
 	assert_string_equal(va_cstr(&b), "a\\\"b\\\\c\\n\\r\\t\\u0001z");
@@ -130,7 +130,7 @@ static void
 test_append_unescaped(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 
 	assert_true(va_append_unescaped(&b, VA_LIT("A\\r\\n\\t\\\\\\x41\\x7e\\\"")));
 	assert_int_equal(b.len, 8);
@@ -142,7 +142,7 @@ static void
 test_append_unescaped_embedded_nul(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder();
+	va_builder_t b = va_builder();
 
 	assert_true(va_append_unescaped(&b, VA_LIT("a\\0b")));
 	assert_int_equal(b.len, 3);
@@ -154,11 +154,12 @@ static void
 test_append_unescaped_rejects_bad_escapes(void **state)
 {
 	(void)state;
-	const VaStr bad[] = {VA_LIT("\\"), VA_LIT("\\q"), VA_LIT("\\x"), VA_LIT("\\x4"), VA_LIT("\\xZZ"), VA_LIT("ab\\x4")};
+	const va_str_t bad[] = {VA_LIT("\\"),	VA_LIT("\\q"),	 VA_LIT("\\x"),
+							VA_LIT("\\x4"), VA_LIT("\\xZZ"), VA_LIT("ab\\x4")};
 
 	for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
 	{
-		VaBuilder b = va_builder();
+		va_builder_t b = va_builder();
 		assert_false(va_append_unescaped(&b, bad[i]));
 		va_builder_free(&b);
 	}
@@ -168,14 +169,14 @@ static void
 test_reserve_refuses_overflow(void **state)
 {
 	(void)state;
-	VaBuilder b = va_builder_from(VA_LIT("abc"));
+	va_builder_t b = va_builder_from(VA_LIT("abc"));
 
 	assert_false(va_reserve(&b, SIZE_MAX));
 	assert_false(va_reserve(&b, SIZE_MAX - 3));
 	assert_string_equal(va_cstr(&b), "abc");
 	va_builder_free(&b);
 
-	VaBuilder huge = va_builder_cap(SIZE_MAX);
+	va_builder_t huge = va_builder_cap(SIZE_MAX);
 	assert_null(huge.data);
 }
 
@@ -183,10 +184,10 @@ static void
 test_arena_builder_is_empty_string_and_grows_in_place(void **state)
 {
 	(void)state;
-	Arena *arena = arena_create_reserve(1UL << 20, 0);
+	arena_t *arena = arena_create_reserve(1UL << 20, 0);
 	assert_non_null(arena);
 
-	VaBuilder b = va_builder_arena(arena, 8);
+	va_builder_t b = va_builder_arena(arena, 8);
 	assert_string_equal(va_cstr(&b), "");
 
 	assert_true(va_append_char(&b, 'x'));
@@ -209,8 +210,8 @@ static void
 test_arena_builder_survives_other_allocations(void **state)
 {
 	(void)state;
-	Arena *arena = arena_create_reserve(1UL << 20, 0);
-	VaBuilder b = va_builder_arena(arena, 0);
+	arena_t *arena = arena_create_reserve(1UL << 20, 0);
+	va_builder_t b = va_builder_arena(arena, 0);
 
 	assert_true(va_append(&b, VA_LIT("hello")));
 	assert_non_null(arena_alloc(arena, 64)); /* the builder is no longer the last allocation */
@@ -224,8 +225,8 @@ static void
 test_replace_all_keeps_arena(void **state)
 {
 	(void)state;
-	Arena *arena = arena_create_reserve(1UL << 20, 0);
-	VaBuilder b = va_builder_arena(arena, 0);
+	arena_t *arena = arena_create_reserve(1UL << 20, 0);
+	va_builder_t b = va_builder_arena(arena, 0);
 
 	assert_true(va_append(&b, VA_LIT("a-b-c")));
 	assert_true(va_replace_all(&b, VA_LIT("-"), VA_LIT("::")));

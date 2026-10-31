@@ -5,7 +5,7 @@
 // https://mozilla.org/MPL/2.0/.
 
 /* Arena-backed builders: with VA_STRING_ARENA, va_builder_arena puts the builder's storage in an
- * Arena. Growth happens in place while the builder is the arena's newest allocation, and
+ * arena_t. Growth happens in place while the builder is the arena's newest allocation, and
  * va_builder_free is a no-op: arena_reset (or arena_destroy) releases everything at once.
  * That makes a per-iteration scratch arena a cheap home for formatted text. */
 #include <stdio.h>
@@ -22,7 +22,7 @@
 int
 main(void)
 {
-	Arena *scratch = arena_create(64 * 1024);
+	arena_t *scratch = arena_create(64 * 1024);
 	if (!scratch)
 	{
 		fprintf(stderr, "Failed to create arena\n");
@@ -31,7 +31,7 @@ main(void)
 
 	for (int frame = 0; frame < FRAMES; frame++)
 	{
-		VaBuilder line = va_builder_arena(scratch, 16);
+		va_builder_t line = va_builder_arena(scratch, 16);
 		bool ok = line.data != NULL && va_appendf(&line, "frame %d:", frame);
 		for (int i = 0; ok && i < 5; i++)
 		{

@@ -14,7 +14,7 @@
 static int
 test_arena_create(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	if (arena == NULL)
 	{
 		printf("test_arena_create\t\t\tfailed\n");
@@ -31,7 +31,7 @@ test_arena_create(void)
 static int
 test_arena_alloc(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	void *ptr = arena_alloc(arena, 128);
 	if (ptr == NULL)
 	{
@@ -49,7 +49,7 @@ test_arena_alloc(void)
 static int
 test_arena_alloc_exceed(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	void *ptr = arena_alloc(arena, 2048);
 
 	if (ptr != NULL)
@@ -68,7 +68,7 @@ test_arena_alloc_exceed(void)
 static int
 test_arena_alloc_aligned(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	void *ptr = arena_alloc_aligned(arena, 64, VA_ALIGNOF(long double));
 	if (ptr == NULL)
 	{
@@ -95,7 +95,7 @@ test_arena_alloc_aligned_large(void)
 {
 	// Verify alignment larger than alignof(max_align_t),
 	// which exposes bugs where base-address misalignment is ignored.
-	Arena *arena = arena_create(2048);
+	arena_t *arena = arena_create(2048);
 	void *ptr = arena_alloc_aligned(arena, 1024, 32);
 	if (ptr == NULL)
 	{
@@ -120,7 +120,7 @@ test_arena_alloc_aligned_large(void)
 static int
 test_arena_alloc_aligned_exceed(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	void *ptr = arena_alloc_aligned(arena, 2048, VA_ALIGNOF(double));
 	if (ptr != NULL)
 	{
@@ -139,7 +139,7 @@ test_arena_alloc_aligned_exceed(void)
 static int
 test_arena_destroy(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	arena_destroy(&arena);
 	printf("test_arena_destroy\t\t\tpassed\n");
 
@@ -155,7 +155,7 @@ test_arena_destroy(void)
 static int
 test_arena_reset(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	void *ptr = arena_alloc(arena, 512);
 
 	if (!ptr)
@@ -189,7 +189,7 @@ test_arena_reset(void)
 static int
 test_arena_used_and_total_size(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	if (!arena)
 	{
 		printf("test_arena_used_and_total_size\t\tfailed\n");
@@ -220,7 +220,7 @@ test_arena_used_and_total_size(void)
 static int
 test_arena_alignment(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	if (!arena)
 	{
 		printf("test_arena_alignment\t\t\tfailed\n");
@@ -261,7 +261,7 @@ test_arena_alignment(void)
 static int
 test_arena_alloc_aligned_invalid_alignment(void)
 {
-	Arena *arena = arena_create(1024);
+	arena_t *arena = arena_create(1024);
 	if (!arena)
 	{
 		printf("test_arena_aligned_invalid_align\tfailed\n");
@@ -283,7 +283,7 @@ test_arena_alloc_aligned_invalid_alignment(void)
 static int
 test_arena_expand(void)
 {
-	Arena *arena = arena_create(128);
+	arena_t *arena = arena_create(128);
 	if (!arena)
 	{
 		printf("test_arena_expand_happy\t\t\tfailed (arena_create)\n");
@@ -323,7 +323,7 @@ test_arena_expand(void)
 static int
 test_arena_expand_fail(void)
 {
-	Arena *arena = arena_create(128);
+	arena_t *arena = arena_create(128);
 	if (!arena)
 	{
 		printf("test_arena_expand_fail\t\t\tfailed (arena_create)\n");
@@ -372,7 +372,7 @@ static int
 test_reserve_create(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(1024), 0);
+	arena_t *arena = arena_create_reserve(MB(1024), 0);
 	if (!arena)
 	{
 		return report("test_reserve_create", "arena_create_reserve");
@@ -405,7 +405,7 @@ static int
 test_reserve_grows_in_place(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(256), 64 * 1024);
+	arena_t *arena = arena_create_reserve(MB(256), 64 * 1024);
 	uint8_t *memory = arena->memory;
 	uint32_t *first = (uint32_t *)arena_alloc(arena, 4096);
 	for (uint32_t i = 0; i < 1024; i++)
@@ -448,7 +448,7 @@ static int
 test_reserve_exhausted(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(1), 0);
+	arena_t *arena = arena_create_reserve(MB(1), 0);
 	if (arena_alloc(arena, MB(2)) != NULL)
 	{
 		fail = "allocated beyond the reservation";
@@ -469,7 +469,7 @@ static int
 test_reserve_expand(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(64), 0);
+	arena_t *arena = arena_create_reserve(MB(64), 0);
 	uint8_t *memory = arena->memory;
 	char *s = arena_strdup(arena, "kept");
 	if (!arena_expand(arena, MB(8)))
@@ -496,12 +496,12 @@ static int
 test_temp_scope(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(64), 0);
+	arena_t *arena = arena_create_reserve(MB(64), 0);
 	char *keep = arena_strdup(arena, "keep");
 	size_t before = arena_pos(arena);
-	ArenaTemp outer = arena_temp_begin(arena);
+	arena_temp_t outer = arena_temp_begin(arena);
 	arena_alloc(arena, 1000);
-	ArenaTemp inner = arena_temp_begin(arena);
+	arena_temp_t inner = arena_temp_begin(arena);
 	arena_alloc(arena, MB(4));
 	arena_temp_end(inner);
 	if (arena_pos(arena) != inner.pos)
@@ -535,8 +535,8 @@ static int
 test_alloc_zero_and_arrays(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(64), 0);
-	ArenaTemp t = arena_temp_begin(arena);
+	arena_t *arena = arena_create_reserve(MB(64), 0);
+	arena_temp_t t = arena_temp_begin(arena);
 	memset(arena_alloc(arena, 4096), 0xff, 4096);
 	arena_temp_end(t);
 	uint8_t *z = (uint8_t *)arena_alloc_zero(arena, 4096);
@@ -582,7 +582,7 @@ static int
 test_realloc(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(64), 0);
+	arena_t *arena = arena_create_reserve(MB(64), 0);
 	char *a = (char *)arena_alloc(arena, 16);
 	if (!a)
 	{
@@ -630,7 +630,7 @@ test_realloc(void)
 	arena_destroy(&arena);
 
 	// malloc'd arenas grow in place too, while the block has room
-	Arena *small = arena_create(1024);
+	arena_t *small = arena_create(1024);
 	char *s = (char *)arena_alloc(small, 10);
 	if (!fail && arena_realloc(small, s, 10, 500) != s)
 	{
@@ -648,7 +648,7 @@ static int
 test_strings(void)
 {
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(64), 0);
+	arena_t *arena = arena_create_reserve(MB(64), 0);
 	char *a = arena_strdup(arena, "pre-commit");
 	char *b = arena_strndup(arena, "pre-commit", 3);
 	char *c = arena_strndup(arena, "ab", 10);
@@ -683,7 +683,7 @@ test_asan_poisoning(void)
 {
 #ifdef VA_ASAN
 	const char *fail = NULL;
-	Arena *arena = arena_create_reserve(MB(64), 0);
+	arena_t *arena = arena_create_reserve(MB(64), 0);
 	char *p = (char *)arena_alloc(arena, 32);
 	if (__asan_address_is_poisoned(p) || __asan_address_is_poisoned(p + 31))
 	{
@@ -693,7 +693,7 @@ test_asan_poisoning(void)
 	{
 		fail = "free tail not poisoned";
 	}
-	ArenaTemp t = arena_temp_begin(arena);
+	arena_temp_t t = arena_temp_begin(arena);
 	char *q = (char *)arena_alloc(arena, 64);
 	arena_temp_end(t);
 	if (!fail && !__asan_address_is_poisoned(q + 16))

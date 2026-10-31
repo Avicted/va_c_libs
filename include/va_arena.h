@@ -39,7 +39,7 @@
 //    Freeing: there is no per-allocation free. Free everything with arena_reset/arena_destroy, or a
 //    group of allocations with a temp scope:
 //
-//        ArenaTemp t = arena_temp_begin(arena);
+//        arena_temp_t t = arena_temp_begin(arena);
 //        ... allocations ...
 //        arena_temp_end(t);           // everything since arena_temp_begin is gone
 //
@@ -113,7 +113,7 @@ extern "C"
 {
 #endif
 
-	typedef struct Arena
+	typedef struct arena
 	{
 		size_t size; // usable bytes right now (committed bytes, for a reserved arena)
 		size_t used; // offset of the first free byte
@@ -121,48 +121,48 @@ extern "C"
 		size_t reserved;	// reserved arenas: bytes of address space after `memory`; 0 = malloc'd
 		size_t commit_step; // reserved arenas: commit granularity
 		size_t last;		// offset of the most recent allocation (SIZE_MAX: none), for arena_realloc
-	} Arena;
+	} arena_t;
 
 	// A saved position; arena_temp_end frees everything allocated after it.
-	typedef struct ArenaTemp
+	typedef struct arena_temp
 	{
-		Arena *arena;
+		arena_t *arena;
 		size_t pos;
 		size_t last;
-	} ArenaTemp;
+	} arena_temp_t;
 
 	// Initializes an arena with the specified size
-	Arena *
+	arena_t *
 	arena_create(size_t size);
 
 	// Reserves `reserve` bytes of address space and commits them `commit_step` bytes at a time,
-	// on demand (rounded up to the page size; 0 = 64 KiB). Memory never moves. The Arena struct
+	// on demand (rounded up to the page size; 0 = 64 KiB). Memory never moves. The arena_t struct
 	// itself lives at the start of the reservation: no malloc at all.
-	Arena *
+	arena_t *
 	arena_create_reserve(size_t reserve, size_t commit_step);
 
 	// Destroys the arena and frees its memory
 	void
-	arena_destroy(Arena **arena);
+	arena_destroy(arena_t **arena);
 
 	// Allocates memory from the arena
 	void *
-	arena_alloc(Arena *arena, size_t size);
+	arena_alloc(arena_t *arena, size_t size);
 
 	// Allocates memory from the arena with specified alignment
 	void *
-	arena_alloc_aligned(Arena *arena, size_t size, size_t alignment);
+	arena_alloc_aligned(arena_t *arena, size_t size, size_t alignment);
 
 	// arena_alloc, zero-filled. Size 0 returns a valid (empty) pointer.
 	void *
-	arena_alloc_zero(Arena *arena, size_t size);
+	arena_alloc_zero(arena_t *arena, size_t size);
 
 	// count * size bytes aligned to `alignment` (0 = default alignment), NULL on overflow.
 	// Use the VA_PUSH_ARRAY / VA_PUSH_ARRAY_ZERO macros.
 	void *
-	arena_alloc_array(Arena *arena, size_t size, size_t count, size_t alignment);
+	arena_alloc_array(arena_t *arena, size_t size, size_t count, size_t alignment);
 	void *
-	arena_alloc_array_zero(Arena *arena, size_t size, size_t count, size_t alignment);
+	arena_alloc_array_zero(arena_t *arena, size_t size, size_t count, size_t alignment);
 
 	// Resizes an allocation: in place when `ptr` is the arena's most recent allocation and the
 	// arena can hold the new size (always, for a reserved arena with address space left),
@@ -170,17 +170,17 @@ extern "C"
 	// allocates. Growing the last allocation in a loop (a string builder, a dynamic array) is
 	// therefore amortised O(1) with no copying.
 	void *
-	arena_realloc(Arena *arena, void *ptr, size_t old_size, size_t new_size);
+	arena_realloc(arena_t *arena, void *ptr, size_t old_size, size_t new_size);
 
 	// NUL-terminated copies and formatting into the arena.
 	char *
-	arena_strdup(Arena *arena, const char *s);
+	arena_strdup(arena_t *arena, const char *s);
 	char *
-	arena_strndup(Arena *arena, const char *s, size_t n);
+	arena_strndup(arena_t *arena, const char *s, size_t n);
 	char *
-	arena_printf(Arena *arena, const char *fmt, ...) VA_PRINTF(2, 3);
+	arena_printf(arena_t *arena, const char *fmt, ...) VA_PRINTF(2, 3);
 	char *
-	arena_vprintf(Arena *arena, const char *fmt, va_list ap) VA_PRINTF(2, 0);
+	arena_vprintf(arena_t *arena, const char *fmt, va_list ap) VA_PRINTF(2, 0);
 
 	// Increases the arena size to accommodate more memory.
 	// Malloc'd arenas: all pointers previously returned by arena_alloc/arena_alloc_aligned
@@ -188,29 +188,29 @@ extern "C"
 	// the reservation. Returns a pointer to the current position in the new memory block, or NULL
 	// on failure.
 	void *
-	arena_expand(Arena *arena, size_t new_size);
+	arena_expand(arena_t *arena, size_t new_size);
 
 	// Resets the arena, freeing all allocated memory
 	int
-	arena_reset(Arena *arena);
+	arena_reset(arena_t *arena);
 
 	// Temp scopes: the position to return to, and freeing everything allocated since.
 	size_t
-	arena_pos(Arena *arena);
+	arena_pos(arena_t *arena);
 	void
-	arena_pop_to(Arena *arena, size_t pos);
-	ArenaTemp
-	arena_temp_begin(Arena *arena);
+	arena_pop_to(arena_t *arena, size_t pos);
+	arena_temp_t
+	arena_temp_begin(arena_t *arena);
 	void
-	arena_temp_end(ArenaTemp temp);
+	arena_temp_end(arena_temp_t temp);
 
 	// Returns the amount of memory currently used in the arena
 	size_t
-	arena_used_size(Arena *arena);
+	arena_used_size(arena_t *arena);
 
 	// Returns the total size of the arena
 	size_t
-	arena_total_size(Arena *arena);
+	arena_total_size(arena_t *arena);
 
 #ifdef __cplusplus
 }
@@ -281,8 +281,8 @@ va_poison(void *p, size_t n)
 
 #define VA_DEFAULT_COMMIT_STEP ((size_t)64 * 1024)
 #define VA_NO_LAST			   SIZE_MAX
-// Reserved arenas: the Arena header sits at the start of the reservation and memory follows it.
-#define VA_HEADER_SIZE (((sizeof(Arena) + 63) / 64) * 64)
+// Reserved arenas: the arena_t header sits at the start of the reservation and memory follows it.
+#define VA_HEADER_SIZE (((sizeof(arena_t) + 63) / 64) * 64)
 
 static size_t
 align_up(size_t n, size_t align);
@@ -377,7 +377,7 @@ va_vm_release(void *p, size_t n)
 
 // Makes [0, end) of the arena usable, committing pages of a reserved arena. 0 on success.
 static int
-va_ensure(Arena *arena, size_t end)
+va_ensure(arena_t *arena, size_t end)
 {
 	if (end <= arena->size)
 	{
@@ -403,7 +403,7 @@ va_ensure(Arena *arena, size_t end)
 	return 0;
 }
 
-Arena *
+arena_t *
 arena_create(size_t size)
 {
 	if (size == 0)
@@ -411,7 +411,7 @@ arena_create(size_t size)
 		return NULL;
 	}
 
-	Arena *arena = (Arena *)malloc(sizeof(Arena));
+	arena_t *arena = (arena_t *)malloc(sizeof(arena_t));
 	if (!arena)
 	{
 		return NULL;
@@ -434,7 +434,7 @@ arena_create(size_t size)
 	return arena;
 }
 
-Arena *
+arena_t *
 arena_create_reserve(size_t reserve, size_t commit_step)
 {
 	size_t page = va_page_size();
@@ -475,7 +475,7 @@ arena_create_reserve(size_t reserve, size_t commit_step)
 		return NULL;
 	}
 
-	Arena *arena = (Arena *)base;
+	arena_t *arena = (arena_t *)base;
 	arena->memory = base + VA_HEADER_SIZE;
 	arena->reserved = total - VA_HEADER_SIZE;
 	arena->size = first - VA_HEADER_SIZE;
@@ -488,7 +488,7 @@ arena_create_reserve(size_t reserve, size_t commit_step)
 }
 
 void
-arena_destroy(Arena **arena)
+arena_destroy(arena_t **arena)
 {
 	if (arena && *arena)
 	{
@@ -509,7 +509,7 @@ arena_destroy(Arena **arena)
 }
 
 void *
-arena_alloc(Arena *arena, size_t size)
+arena_alloc(arena_t *arena, size_t size)
 {
 	if (!arena || size == 0)
 	{
@@ -549,7 +549,7 @@ align_up(size_t n, size_t align)
 }
 
 void *
-arena_alloc_aligned(Arena *arena, size_t size, size_t alignment)
+arena_alloc_aligned(arena_t *arena, size_t size, size_t alignment)
 {
 	if (!arena || size == 0 || !va_is_power_of_two(alignment))
 	{
@@ -588,7 +588,7 @@ arena_alloc_aligned(Arena *arena, size_t size, size_t alignment)
 
 // Size 0 gets a valid empty allocation (1 byte reserved, so the pointer is unique and in bounds).
 static void *
-va_alloc_any(Arena *arena, size_t size, size_t alignment)
+va_alloc_any(arena_t *arena, size_t size, size_t alignment)
 {
 	if (alignment == 0)
 	{
@@ -598,7 +598,7 @@ va_alloc_any(Arena *arena, size_t size, size_t alignment)
 }
 
 void *
-arena_alloc_zero(Arena *arena, size_t size)
+arena_alloc_zero(arena_t *arena, size_t size)
 {
 	void *p = va_alloc_any(arena, size, 0);
 	if (p)
@@ -609,7 +609,7 @@ arena_alloc_zero(Arena *arena, size_t size)
 }
 
 void *
-arena_alloc_array(Arena *arena, size_t size, size_t count, size_t alignment)
+arena_alloc_array(arena_t *arena, size_t size, size_t count, size_t alignment)
 {
 	if (size && count > SIZE_MAX / size)
 	{
@@ -619,7 +619,7 @@ arena_alloc_array(Arena *arena, size_t size, size_t count, size_t alignment)
 }
 
 void *
-arena_alloc_array_zero(Arena *arena, size_t size, size_t count, size_t alignment)
+arena_alloc_array_zero(arena_t *arena, size_t size, size_t count, size_t alignment)
 {
 	void *p = arena_alloc_array(arena, size, count, alignment);
 	if (p)
@@ -630,7 +630,7 @@ arena_alloc_array_zero(Arena *arena, size_t size, size_t count, size_t alignment
 }
 
 void *
-arena_realloc(Arena *arena, void *ptr, size_t old_size, size_t new_size)
+arena_realloc(arena_t *arena, void *ptr, size_t old_size, size_t new_size)
 {
 	if (!arena)
 	{
@@ -665,7 +665,7 @@ arena_realloc(Arena *arena, void *ptr, size_t old_size, size_t new_size)
 }
 
 char *
-arena_strndup(Arena *arena, const char *s, size_t n)
+arena_strndup(arena_t *arena, const char *s, size_t n)
 {
 	size_t len = 0;
 	while (len < n && s[len])
@@ -682,13 +682,13 @@ arena_strndup(Arena *arena, const char *s, size_t n)
 }
 
 char *
-arena_strdup(Arena *arena, const char *s)
+arena_strdup(arena_t *arena, const char *s)
 {
 	return arena_strndup(arena, s, SIZE_MAX);
 }
 
 char *
-arena_vprintf(Arena *arena, const char *fmt, va_list ap)
+arena_vprintf(arena_t *arena, const char *fmt, va_list ap)
 {
 	va_list copy;
 	va_copy(copy, ap);
@@ -707,7 +707,7 @@ arena_vprintf(Arena *arena, const char *fmt, va_list ap)
 }
 
 char *
-arena_printf(Arena *arena, const char *fmt, ...)
+arena_printf(arena_t *arena, const char *fmt, ...)
 {
 	va_list ap;
 	va_start(ap, fmt);
@@ -717,7 +717,7 @@ arena_printf(Arena *arena, const char *fmt, ...)
 }
 
 void *
-arena_expand(Arena *arena, size_t new_size)
+arena_expand(arena_t *arena, size_t new_size)
 {
 	if (!arena || new_size <= arena->size)
 	{
@@ -749,7 +749,7 @@ arena_expand(Arena *arena, size_t new_size)
 }
 
 int
-arena_reset(Arena *arena)
+arena_reset(arena_t *arena)
 {
 	if (!arena || !arena->memory)
 	{
@@ -764,13 +764,13 @@ arena_reset(Arena *arena)
 }
 
 size_t
-arena_pos(Arena *arena)
+arena_pos(arena_t *arena)
 {
 	return arena ? arena->used : 0;
 }
 
 void
-arena_pop_to(Arena *arena, size_t pos)
+arena_pop_to(arena_t *arena, size_t pos)
 {
 	if (!arena || pos >= arena->used)
 	{
@@ -784,15 +784,15 @@ arena_pop_to(Arena *arena, size_t pos)
 	}
 }
 
-ArenaTemp
-arena_temp_begin(Arena *arena)
+arena_temp_t
+arena_temp_begin(arena_t *arena)
 {
-	ArenaTemp t = {arena, arena_pos(arena), arena ? arena->last : VA_NO_LAST};
+	arena_temp_t t = {arena, arena_pos(arena), arena ? arena->last : VA_NO_LAST};
 	return t;
 }
 
 void
-arena_temp_end(ArenaTemp temp)
+arena_temp_end(arena_temp_t temp)
 {
 	arena_pop_to(temp.arena, temp.pos);
 	if (temp.arena)
@@ -802,7 +802,7 @@ arena_temp_end(ArenaTemp temp)
 }
 
 size_t
-arena_used_size(Arena *arena)
+arena_used_size(arena_t *arena)
 {
 	if (!arena)
 	{
@@ -813,7 +813,7 @@ arena_used_size(Arena *arena)
 }
 
 size_t
-arena_total_size(Arena *arena)
+arena_total_size(arena_t *arena)
 {
 	if (!arena)
 	{

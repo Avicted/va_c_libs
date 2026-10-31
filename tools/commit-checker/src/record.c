@@ -60,7 +60,7 @@ int
 parse_author_record(char *line, struct commit *c)
 {
 	size_t tabs[AUTHOR_FIELDS - 1];
-	VaStr rest = va_str(line);
+	va_str_t rest = va_str(line);
 	size_t base = 0;
 
 	for (int i = 0; i < AUTHOR_FIELDS - 1; i++)

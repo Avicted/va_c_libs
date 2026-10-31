@@ -25,7 +25,7 @@ conventional_types(void)
 
 /* Returns 1 if `type` is a known conventional-commit type. */
 static int
-is_valid_type(VaStr type)
+is_valid_type(va_str_t type)
 {
 	for (int i = 0; TYPES[i] != NULL; i++)
 	{
@@ -40,7 +40,7 @@ is_valid_type(VaStr type)
 int
 is_conventional(const char *msg)
 {
-	VaStr s = va_str(msg);
+	va_str_t s = va_str(msg);
 
 	for (int i = 0; PASSTHROUGH[i] != NULL; i++)
 	{
@@ -61,7 +61,7 @@ is_conventional(const char *msg)
 		return 0;
 	}
 
-	VaStr rest = va_slice(s, idx, s.len);
+	va_str_t rest = va_slice(s, idx, s.len);
 
 	if (va_starts_with(rest, VA_LIT("(")))
 	{

@@ -88,7 +88,7 @@ usage(FILE *fp, const char *prog)
 const char *
 flag_value(const char *arg, const char *flag)
 {
-	VaStr f = va_str(flag);
+	va_str_t f = va_str(flag);
 	if (!va_starts_with(va_str(arg), f) || arg[f.len] != '=')
 	{
 		return NULL;
@@ -122,7 +122,7 @@ parse_args(int argc, const char *argv[], struct check_config *cfg, const char **
 	for (int i = 1; i < argc; i++)
 	{
 		const char *arg = argv[i];
-		VaStr a = va_str(arg);
+		va_str_t a = va_str(arg);
 		const char *val;
 
 		if (va_eq(a, VA_LIT("-h")) || va_eq(a, VA_LIT("--help")))
