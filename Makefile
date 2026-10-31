@@ -93,7 +93,7 @@ WORKSPACE := /workspaces/va_c_libs
 DEV_RUN = docker run --rm --init $(if $(shell [ -t 1 ] && echo y),-t) \
 	--user $(shell id -u):$(shell id -g) -e HOME=$(WORKSPACE)/build/home \
 	-v $(CURDIR):$(WORKSPACE) -v $(CURDIR)/build-docker:$(WORKSPACE)/build $(DEV_IMAGE)
-DEV_MAKE = $(DEV_RUN) make JOBS=$(JOBS) COV_MIN=$(COV_MIN) $(if $(FROM_REF),FROM_REF=$(FROM_REF)) $(if $(TO_REF),TO_REF=$(TO_REF))
+DEV_MAKE = $(DEV_RUN) make JOBS=$(JOBS) COV_MIN=$(COV_MIN) $(if $(FUZZ_TIME),FUZZ_TIME=$(FUZZ_TIME)) $(if $(FROM_REF),FROM_REF=$(FROM_REF)) $(if $(TO_REF),TO_REF=$(TO_REF))
 
 .PHONY: dev-image
 dev-image:
@@ -106,7 +106,7 @@ shell: dev-image
 	docker run --rm --init -it --user $(shell id -u):$(shell id -g) -e HOME=$(WORKSPACE)/build/home \
 		-v $(CURDIR):$(WORKSPACE) -v $(CURDIR)/build-docker:$(WORKSPACE)/build $(DEV_IMAGE) bash
 
-DEV_GOALS := build examples test asan valgrind cov test-stds format format-check analyze lint commit-check check
+DEV_GOALS := build examples test asan valgrind cov fuzz fuzz-build test-stds format format-check analyze lint commit-check check
 .PHONY: $(DEV_GOALS)
 $(DEV_GOALS): dev-image
 	$(DEV_MAKE) $@

@@ -104,6 +104,38 @@ RUN_EXAMPLES := $(addprefix run-example-,$(EXAMPLES))
 $(RUN_EXAMPLES): run-example-%: build/examples/%
 	@echo "== example: $*"; build/examples/$* >/dev/null
 
+## fuzz-build@Test: build the libFuzzer harnesses (clang) into build/fuzz/
+FUZZ         := fuzz_parse fuzz_decode fuzz_split fuzz_arena
+FUZZ_TIME    ?= 60
+FUZZ_FLAGS   := -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -DVA_STRING_ARENA -Itests/fuzz
+
+.PHONY: fuzz-build
+fuzz-build: $(addprefix build/fuzz/,$(FUZZ))
+
+build/fuzz/%: tests/fuzz/%.c tests/fuzz/fuzz.h $(HEADERS)
+	@mkdir -p $(@D)
+	clang $(CFLAGS) $(FUZZ_FLAGS) $< -o $@ -lm
+
+## fuzz@Test: fuzz every harness for FUZZ_TIME seconds each (default 60); a crash lands in build/fuzz/ as crash-*
+.PHONY: fuzz $(addprefix fuzz-,$(FUZZ))
+fuzz: $(addprefix fuzz-,$(FUZZ))
+
+# Fuzzes a scratch copy of the seed corpus, so the tree stays clean. To keep a crash as a regression
+# test, copy build/fuzz/crash-* into tests/fuzz/corpus/<harness>/.
+$(addprefix fuzz-,$(FUZZ)): fuzz-%: build/fuzz/%
+	@echo "== fuzz: $* ($(FUZZ_TIME)s)"
+	@rm -rf build/fuzz/work/$* && mkdir -p build/fuzz/work/$* && cp tests/fuzz/corpus/$*/* build/fuzz/work/$*/
+	@build/fuzz/$* -max_total_time=$(FUZZ_TIME) -artifact_prefix=build/fuzz/ build/fuzz/work/$* >build/fuzz/$*.log 2>&1 \
+		|| { tail -n 30 build/fuzz/$*.log; exit 1; }; tail -n 1 build/fuzz/$*.log
+
+# `make test` replays the seed corpus (and any saved crashes) through every harness once.
+RUN_FUZZ := $(addprefix run-fuzz-,$(FUZZ))
+
+.PHONY: $(RUN_FUZZ)
+$(RUN_FUZZ): run-fuzz-%: build/fuzz/%
+	@echo "== fuzz corpus: $*"; build/fuzz/$* -runs=0 -artifact_prefix=build/fuzz/ tests/fuzz/corpus/$* >build/fuzz/$*.log 2>&1 \
+		|| { tail -n 30 build/fuzz/$*.log; exit 1; }; tail -n 1 build/fuzz/$*.log
+
 ## clean@Build: remove build/
 .PHONY: clean
 clean:
@@ -111,9 +143,9 @@ clean:
 
 # ---- test ----------------------------------------------------------------------------------
 
-## test@Test: unit tests (va_arena, va_string, the commit checker) with gcc and clang, and run the examples
+## test@Test: unit tests (va_arena, va_string, the commit checker) with gcc and clang, run the examples and the fuzz corpora
 .PHONY: test
-test: run-gcc run-clang $(RUN_EXAMPLES)
+test: run-gcc run-clang $(RUN_EXAMPLES) $(RUN_FUZZ)
 
 ## asan@Test: the same tests under ASan + UBSan with gcc and clang
 .PHONY: asan
@@ -171,7 +203,7 @@ $(addprefix stds-,$(STDS)): stds-%: tests/test_stds.c $(HEADERS)
 
 # ---- quality -------------------------------------------------------------------------------
 
-FIRST_PARTY := include/*.h tests/*.c examples/*.c
+FIRST_PARTY := include/*.h tests/*.c tests/fuzz/*.c tests/fuzz/*.h examples/*.c
 
 ## format@Quality: clang-format every first-party C source in place (the vendored checker is excluded)
 .PHONY: format

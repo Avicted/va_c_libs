@@ -30,6 +30,7 @@ make test        # unit tests with gcc and clang, -Wall -Wextra -Werror -Wpedant
 make asan        # the same under AddressSanitizer + UBSan (gcc and clang)
 make valgrind    # the plain binaries under valgrind, leaks fail
 make cov         # line coverage of include/, gated at COV_MIN (default 97)
+make fuzz        # libFuzzer (clang) on the parsers and the arena, FUZZ_TIME=60 seconds each; `make test` replays the seed corpora
 make test-stds   # both headers under c99, c11, c17, c23
 make analyze     # gcc -fanalyzer + clang-tidy
 make format      # clang-format (make format-check only verifies)
@@ -75,6 +76,7 @@ Commit subjects must follow [Conventional Commits](https://www.conventionalcommi
 ```
 include/            the libraries
 tests/              cmocka tests (va_string), self-running tests (va_arena), out-of-memory sweeps (test_va_oom), c99..c23 smoke test
+tests/fuzz/         libFuzzer harnesses and their seed corpora (a crash found: copy it into the corpus)
 examples/           arena and string examples
 tools/commit-checker/  vendored conventional-commit checker
 tools/git-hooks/    git hook shims that run prek in docker

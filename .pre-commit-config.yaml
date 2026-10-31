@@ -2,7 +2,7 @@
 # tools/git-hooks, which runs these in the dev image (pre-commit, commit-msg, pre-push). `make lint` runs them on every file.
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 default_stages: [pre-commit]
-exclude: ^tools/commit-checker/
+exclude: ^(tools/commit-checker/|tests/fuzz/corpus/)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
