@@ -35,6 +35,21 @@ Embedded recipe: define `VA_ARENA_NO_VM` (no `mmap`/`VirtualAlloc`; `arena_creat
 fixed arenas (`arena_create`). `tests/embedded_smoke.c` is a complete example. Float parsing does
 not depend on the C locale, so `"1.5"` parses the same on every machine.
 
+## Upgrading from 1.x
+
+2.0 renames the public types to snake_case with a `_t` suffix. Functions and macros are unchanged.
+
+| 1.x | 2.0 |
+|-----|-----|
+| `Arena` | `arena_t` |
+| `ArenaTemp` | `arena_temp_t` |
+| `VaStr` | `va_str_t` |
+| `VaBuilder` | `va_builder_t` |
+
+A word-boundary `sed` over your code does it:
+`sed -i -E 's/\bArenaTemp\b/arena_temp_t/g; s/\bArena\b/arena_t/g; s/\bVaStr\b/va_str_t/g; s/\bVaBuilder\b/va_builder_t/g'`.
+Check the diff, since `Arena` also appears in comments and strings.
+
 ## Develop: only `make` + `docker` needed
 
 Everything (compilers, clang-format, sanitizers, valgrind, prek) lives in
