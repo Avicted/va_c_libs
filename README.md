@@ -1,0 +1,85 @@
+# va_c_libs: victor's C library
+
+Single-header (stb-style) C libraries, maintained in one place:
+
+| Header | What it is | Needs |
+|--------|------------|-------|
+| [`include/va_arena.h`](include/va_arena.h) | Arena allocator: fixed or reserved (`mmap`/`VirtualAlloc`) arenas, temp scopes, in-place `arena_realloc`, ASan poisoning | C99 (C11 for the aligned helpers) |
+| [`include/va_string.h`](include/va_string.h) | String views (`VaStr`), growable builders (`VaBuilder`), split/parse/search helpers, optional arena-backed builders | C99 |
+
+Use them by copying the header(s) into your project: see [docs/VENDORING.md](docs/VENDORING.md).
+In exactly one translation unit per header:
+
+```c
+#define VA_ARENA_IMPLEMENTATION
+#include "va_arena.h"
+#define VA_STRING_IMPLEMENTATION
+#include "va_string.h"
+```
+
+## Develop: only `make` + `docker` needed
+
+Everything (compilers, clang-format, sanitizers, valgrind, prek) lives in
+`docker/Dockerfile.development`; `make` builds the image on first use and runs every target in it
+as your user. Run `make` to list the targets. Compiling and testing run in parallel with all
+cores but one (`JOBS=n` overrides).
+
+```sh
+make hooks       # once per clone: pre-commit, commit-msg and pre-push hooks (prek, in docker too)
+make test        # unit tests with gcc and clang, -Wall -Wextra -Werror -Wpedantic ..., and the examples
+make asan        # the same under AddressSanitizer + UBSan (gcc and clang)
+make valgrind    # the plain binaries under valgrind, leaks fail
+make cov         # line coverage of include/, gated at COV_MIN (default 90)
+make test-stds   # both headers under c99, c11, c17, c23
+make analyze     # gcc -fanalyzer + clang-tidy
+make format      # clang-format (make format-check only verifies)
+make check       # all of the above plus the prek hooks
+make shell       # a shell in the dev image
+```
+
+`NATIVE=1 make <target>` uses the host toolchain instead of docker.
+`make -f Makefile.pre-commit` runs the [prek](https://github.com/j178/prek) hooks and the commit checker over a ref range
+(`pre-commit-pr-run`, `commit-check`, both take `FROM_REF=` and `TO_REF=`).
+
+### VSCode
+
+Open the folder and choose **Reopen in Container** (`.devcontainer/`). clangd, format-on-save,
+build/test/asan/valgrind tasks and gdb launch configs for every test binary and example are set up
+in `.vscode/`. Without the devcontainer, the tasks still work: they call `make`, which uses docker.
+
+### Commits
+
+Commit subjects must follow [Conventional Commits](https://www.conventionalcommits.org/)
+(`feat(arena): ...`, `fix: ...`). The `commit-msg` hook enforces it with the vendored
+[`tools/commit-checker`](tools/commit-checker) (a C program, built and unit-tested here; upstream
+`c-commit-checker`, see `tools/commit-checker/UPSTREAM`). It also dogfoods `va_string.h`.
+
+## Examples
+
+`make examples` builds `examples/` into `build/examples/`; `make test` also runs them:
+
+- `arena_basic`: create, allocate, destroy.
+- `arena_aligned`: aligned allocations (C11).
+- `arena_lifetimes`: a **permanent** arena for data that lives the whole program, and a **scratch**
+  arena reset every frame / loop iteration: no `malloc`/`mmap` per iteration, just
+  `arena_reset(scratch)`. Also shows `arena_temp_begin`/`arena_temp_end`.
+- `string_views`: `VaStr` views, no allocation: split lines, trim, `va_cut` a `key = value` config,
+  parse integers / doubles / bools, slice a path.
+- `string_builder`: `VaBuilder`: `va_appendf`, `va_pad_right`, `va_join`, `va_replace_all`,
+  `va_to_upper`, JSON escaping and hex encoding.
+- `string_arena`: `VA_STRING_ARENA`: builders whose storage lives in a scratch arena that is reset
+  every iteration.
+
+## Layout
+
+```
+include/            the libraries
+tests/              cmocka tests (va_string), self-running tests (va_arena), c99..c23 smoke test
+examples/           arena and string examples
+tools/commit-checker/  vendored conventional-commit checker
+tools/git-hooks/    git hook shims that run prek in docker
+docker/             dev image
+```
+
+MPL-2.0 licensed, see [LICENSE](LICENSE): modified versions of these files must be published under
+the same license; using the headers unmodified in any project, including proprietary ones, is fine.

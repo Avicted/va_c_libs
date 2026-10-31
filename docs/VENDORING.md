@@ -1,0 +1,20 @@
+# Using the libraries in another project
+
+Copy `include/va_arena.h` and/or `include/va_string.h` into the project (e.g. `third_party/va/`)
+and stamp the version next to them so the copy can be traced back:
+
+```sh
+cp path/to/va_c_libs/include/va_*.h third_party/va/
+echo "https://github.com/Avicted/va_c_libs $(git -C path/to/va_c_libs rev-parse HEAD) ($(date +%F))" > third_party/va/VERSION
+```
+
+Never edit a vendored copy: fix it here, bump `VERSION`, and re-copy. Exclude the copy from your
+formatter and linters.
+
+The headers are MPL-2.0: using them unmodified is fine in any project, proprietary included. If
+you distribute a modified copy, the modified header must be published under MPL-2.0 as well.
+
+`va_string.h` can store builders in a `va_arena.h` arena: define `VA_STRING_ARENA` for every
+translation unit that includes it, and link the `va_arena.h` implementation. Its allocator can be
+replaced with `VA_STRING_MALLOC`/`VA_STRING_REALLOC`/`VA_STRING_FREE` (all three or none), which is
+how SDL-based projects use `SDL_malloc` without editing the header.

@@ -1,0 +1,14 @@
+{
+	"C_Cpp.intelliSense.engine": "disabled",
+	"C_Cpp.autoAddFileAssociations": false,
+	"clangd.arguments": ["--background-index", "--clang-tidy", "--header-insertion=never"],
+	"[c]": {
+		"editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+		"editor.formatOnSave": true
+	},
+	"files.associations": { "*.mk": "makefile", "Makefile.pre-commit": "makefile" },
+	"files.exclude": { "build": true, "build-docker": true },
+	"search.exclude": { "build": true, "build-docker": true },
+	"files.insertFinalNewline": true,
+	"files.trimTrailingWhitespace": true
+}

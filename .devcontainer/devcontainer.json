@@ -1,0 +1,23 @@
+{
+	"name": "va_c_libs",
+	"build": {
+		"dockerfile": "../docker/Dockerfile.development",
+		"context": "../docker"
+	},
+	"workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/va_c_libs,type=bind",
+	"workspaceFolder": "/workspaces/va_c_libs",
+	"remoteUser": "dev",
+	"containerUser": "dev",
+	"updateRemoteUserUID": true,
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"llvm-vs-code-extensions.vscode-clangd",
+				"ms-vscode.cpptools",
+				"timonwong.shellcheck",
+				"editorconfig.editorconfig"
+			]
+		}
+	},
+	"postCreateCommand": "make build && git config core.hooksPath tools/git-hooks"
+}

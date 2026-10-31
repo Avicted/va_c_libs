@@ -1,0 +1,38 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "unit test",
+			"type": "cppdbg",
+			"request": "launch",
+			"program": "${workspaceFolder}/build/gcc/${input:unitTest}",
+			"cwd": "${workspaceFolder}",
+			"MIMode": "gdb",
+			"preLaunchTask": "build",
+			"setupCommands": [{ "text": "-enable-pretty-printing", "ignoreFailures": true }]
+		},
+		{
+			"name": "example",
+			"type": "cppdbg",
+			"request": "launch",
+			"program": "${workspaceFolder}/build/examples/${input:example}",
+			"cwd": "${workspaceFolder}",
+			"MIMode": "gdb",
+			"preLaunchTask": "build"
+		}
+	],
+	"inputs": [
+		{
+			"id": "unitTest",
+			"type": "pickString",
+			"description": "test executable",
+			"options": ["test_va_arena", "test_va_string", "test_va_string_core", "test_va_string_arena", "check_commits"]
+		},
+		{
+			"id": "example",
+			"type": "pickString",
+			"description": "example",
+			"options": ["arena_basic", "arena_aligned", "arena_lifetimes", "string_views", "string_builder", "string_arena"]
+		}
+	]
+}

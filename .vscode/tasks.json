@@ -1,0 +1,25 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "build",
+			"type": "shell",
+			"command": "make build",
+			"group": { "kind": "build", "isDefault": true },
+			"problemMatcher": "$gcc"
+		},
+		{
+			"label": "test",
+			"type": "shell",
+			"command": "make test",
+			"group": { "kind": "test", "isDefault": true },
+			"problemMatcher": "$gcc"
+		},
+		{ "label": "asan", "type": "shell", "command": "make asan", "group": "test", "problemMatcher": "$gcc" },
+		{ "label": "valgrind", "type": "shell", "command": "make valgrind", "group": "test", "problemMatcher": [] },
+		{ "label": "cov", "type": "shell", "command": "make cov", "group": "test", "problemMatcher": [] },
+		{ "label": "analyze", "type": "shell", "command": "make analyze", "problemMatcher": "$gcc" },
+		{ "label": "format", "type": "shell", "command": "make format", "problemMatcher": [] },
+		{ "label": "check", "type": "shell", "command": "make check", "problemMatcher": "$gcc" }
+	]
+}

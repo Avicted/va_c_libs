@@ -1,0 +1,65 @@
+# Run by prek (a fast pre-commit drop-in; it reads this file as is). `make hooks` points git at
+# tools/git-hooks, which runs these in the dev image (pre-commit, commit-msg, pre-push). `make lint` runs them on every file.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+exclude: ^tools/commit-checker/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(LICENSE|tools/commit-checker/)
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-json
+        exclude: ^\.vscode/|^\.devcontainer/
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+
+  # The tools are baked into the dev image, so these are `system` hooks: no network, pinned there.
+  - repo: local
+    hooks:
+      - id: clang-format
+        name: clang-format
+        entry: clang-format -i --Werror
+        language: system
+        types_or: [c]
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      - id: hadolint
+        name: hadolint
+        entry: hadolint
+        language: system
+        files: Dockerfile
+
+      - id: gitleaks
+        name: gitleaks (staged)
+        entry: gitleaks git --pre-commit --staged --redact --verbose
+        language: system
+        pass_filenames: false
+
+      # The vendored checker (tools/commit-checker), built on first use.
+      - id: check-conventional-commits
+        name: Conventional Commit Checker (C)
+        entry: sh -c 'make -s VA_IN_CONTAINER=1 build/gcc/check_commits >/dev/null && build/gcc/check_commits "$@"' --
+        language: system
+        stages: [commit-msg]
+
+      # Slower than the commit hooks, hence pre-push.
+      - id: make-test
+        name: tests, ASan tests, static analysis
+        entry: make VA_IN_CONTAINER=1 test asan analyze
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

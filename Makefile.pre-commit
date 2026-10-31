@@ -1,0 +1,69 @@
+# Runs the prek (pre-commit) hooks and the commit checker in the dev container, so the host needs
+# only make + docker (no prek, clang-format, shellcheck or hadolint). Use it as:
+#   make -f Makefile.pre-commit pre-commit-pr-run FROM_REF=<hash|branch> TO_REF=<hash|branch|HEAD>
+DEV_IMAGE ?= va-c-libs-dev
+
+# Parallel jobs: all cores but one.
+JOBS ?= $(shell n=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2); [ $$n -gt 1 ] && echo $$((n - 1)) || echo 1)
+
+FROM_REF ?= origin/master
+TO_REF   ?= HEAD
+
+BOLD   := \033[1m
+RESET  := \033[0m
+CYAN   := \033[36m
+YELLOW := \033[33m
+
+.DEFAULT_GOAL := help
+
+## help: Show available commands
+.PHONY: help
+help:
+	@printf "\n$(BOLD)Available commands$(RESET) (make -f Makefile.pre-commit <command>):\n"
+	@for cat in Pre-commit; do \
+		printf "\n$(YELLOW)$(BOLD)%s$(RESET)\n" "$$cat"; \
+		grep -hE "^## [^@:]+@$$cat: " Makefile.pre-commit | \
+			sed -E 's/^## ([^@:]+)@[^:]+:[[:space:]]*(.*)/\1\t\2/' | \
+			LC_ALL=C sort | \
+			awk -F'\t' '{printf "  $(CYAN)%-20s$(RESET) %s\n", $$1, $$2}'; \
+	done
+	@printf "\n"
+
+# Same container setup as the Makefile: HOME is inside the gitignored build-docker/ for the hook
+# cache, and --user keeps every file owned by the caller.
+WORKSPACE := /workspaces/va_c_libs
+DEV_RUN = docker run --rm --init $(if $(shell [ -t 1 ] && echo y),-t) \
+	--user $(shell id -u):$(shell id -g) -e HOME=$(WORKSPACE)/build/home \
+	-v $(CURDIR):$(WORKSPACE) -v $(CURDIR)/build-docker:$(WORKSPACE)/build $(DEV_IMAGE)
+
+# prek --all-files only sees tracked files, which is nothing before the first commit: pass the
+# tracked and the untracked-but-not-ignored files explicitly.
+ALL_FILES := git ls-files -co --exclude-standard
+
+.PHONY: dev-image
+dev-image:
+	docker build -q -t $(DEV_IMAGE) -f docker/Dockerfile.development docker >/dev/null
+	@mkdir -p build build-docker/home
+
+## pre-commit-run@Pre-commit: run the hooks on every file (tracked and untracked)
+.PHONY: pre-commit-run
+pre-commit-run: dev-image
+	$(DEV_RUN) sh -c "$(ALL_FILES) | xargs -r prek run --show-diff-on-failure --files"
+
+## pre-commit-pr-run@Pre-commit: run the hooks on the files changed from FROM_REF to TO_REF (hash, branch or HEAD)
+.PHONY: pre-commit-pr-run
+pre-commit-pr-run: dev-image
+	@[ -n '$(FROM_REF)' ] && [ -n '$(TO_REF)' ] || { \
+		echo "pre-commit-pr-run: specify both refs: make -f Makefile.pre-commit pre-commit-pr-run FROM_REF=<hash|branch> TO_REF=<hash|branch|HEAD>"; \
+		exit 1; }
+	@if git rev-parse -q --verify '$(FROM_REF)^{commit}' >/dev/null && git rev-parse -q --verify '$(TO_REF)^{commit}' >/dev/null; then \
+		$(DEV_RUN) prek run --from-ref '$(FROM_REF)' --to-ref '$(TO_REF)' --show-diff-on-failure; \
+	else \
+		echo "pre-commit-pr-run: $(FROM_REF)..$(TO_REF) is not a valid range here, running on every file"; \
+		$(DEV_RUN) sh -c "$(ALL_FILES) | xargs -r prek run --show-diff-on-failure --files"; \
+	fi
+
+## commit-check@Pre-commit: check the commit subjects in FROM_REF..TO_REF against Conventional Commits
+.PHONY: commit-check
+commit-check: dev-image
+	$(DEV_RUN) make --no-print-directory VA_IN_CONTAINER=1 JOBS=$(JOBS) commit-check FROM_REF='$(FROM_REF)' TO_REF='$(TO_REF)'

@@ -1,0 +1,60 @@
+# Checks for `make analyze`: the bug-finding families only. The readability-* style checks are off:
+# these headers are the product, and their formatting is owned by clang-format and the author.
+#
+# Checks for `make analyze`. The C++-only and header-guard-naming families are
+# off: this is C, and the guards follow the existing FILE_H convention.
+#
+# readability-braces-around-statements is redundant with clang-format's
+# InsertBraces, which already rewrites the code.
+#
+# insecureAPI.DeprecatedOrUnsafeBufferHandling wants the C11 Annex K `_s`
+# functions, which neither glibc nor musl implements -- there is nothing to
+# migrate to. cert-err33-c wants every fprintf return value checked; this
+# program's verdict is its exit code, and a failed write to stdout cannot change
+# it. The bounded calls those two would flag (snprintf with an explicit
+# precision) are the point, not the problem.
+#
+# readability-implicit-bool-conversion: in C, `&&`, `||` and comparisons have type int, so the check
+# fires on every boolean expression that is returned or assigned to a bool; there is no
+# spelling that satisfies it without noise. performance-enum-size: C cannot choose an enum's
+# base type, so there is nothing to act on.
+#
+# easily-swappable-parameters fires on any two adjacent same-typed parameters,
+# which in C is most functions. assignment-in-if-condition rejects the
+# `(val = f()) != NULL` idiom that parse_args uses; the explicit != NULL is what
+# makes the intent unambiguous, so the check has nothing left to warn about.
+#
+# va_c_libs specifics: signed-bitwise, implicit-widening, narrowing-conversions,
+# suspicious-string-compare and branch-clone fire on idiomatic C in the tests/examples/hex code
+# (strcmp(...) != 0 test style, KB()/MB() macros, nibble shifts on bytes) with nothing to act on.
+# clang-analyzer-core.NullPointerArithm and unix.Malloc report false positives on the
+# reserved-arena path (the Arena header lives inside the mmap'd region, behind va_vm_*, which
+# the analyzer cannot see through); ASan and valgrind cover the same path in `make asan valgrind`.
+# insecureAPI.strcpy: the tests copy literals into buffers they just sized.
+Checks: >
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  misc-*,
+  performance-*,
+  portability-*,
+  -misc-include-cleaner,
+  -llvmlibc-*,
+  -cppcoreguidelines-*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -cert-err33-c,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-assignment-in-if-condition,
+  -performance-enum-size,
+  -bugprone-signed-bitwise,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  -bugprone-suspicious-string-compare,
+  -bugprone-branch-clone,
+  -clang-analyzer-security.insecureAPI.strcpy,
+  -clang-analyzer-core.NullPointerArithm,
+  -clang-analyzer-unix.Malloc
+
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'include/.*\.h$'
+FormatStyle: file
