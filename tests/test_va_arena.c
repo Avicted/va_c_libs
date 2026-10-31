@@ -679,6 +679,100 @@ test_strings(void)
 }
 
 static int
+test_null_and_zero_guards(void)
+{
+	const char *fail = NULL;
+	arena_t *arena = arena_create(64);
+	arena_temp_t none = arena_temp_begin(NULL);
+	if (arena_create(0) != NULL || arena_create_reserve(0, 0) != NULL)
+	{
+		fail = "zero-size arena created";
+	}
+	else if (arena_alloc(NULL, 8) || arena_alloc(arena, 0) || arena_alloc_aligned(NULL, 8, 8) ||
+			 arena_realloc(NULL, NULL, 0, 8) || arena_expand(NULL, 8))
+	{
+		fail = "NULL arena or zero size accepted";
+	}
+	else if (arena_reset(NULL) != -1 || arena_used_size(NULL) != 0 || arena_total_size(NULL) != 0 ||
+			 arena_pos(NULL) != 0)
+	{
+		fail = "NULL arena queries are not 0 / -1";
+	}
+	else
+	{
+		arena_pop_to(NULL, 0); // no-ops, must not crash
+		arena_temp_end(none);
+		(void)arena_alloc(arena, 16);
+		arena_pop_to(arena, 32); // past the used end: ignored
+		if (arena_used_size(arena) != 16)
+		{
+			fail = "pop_to past the end moved the arena";
+		}
+	}
+	arena_destroy(&arena);
+	arena_destroy(&arena); // already NULL
+	arena_destroy(NULL);
+	return report("test_null_and_zero_guards", fail);
+}
+
+static int
+test_reserve_limits(void)
+{
+	const char *fail = NULL;
+	arena_t *tiny = arena_create_reserve(100, 0); // commit_step > reserve, first commit capped
+	if (!tiny || arena_alloc(tiny, 100) == NULL)
+	{
+		fail = "a 100 byte reservation cannot hold 100 bytes";
+	}
+	else if (arena_create_reserve(SIZE_MAX, 0) || arena_create_reserve(SIZE_MAX - VA_HEADER_SIZE, 0))
+	{
+		fail = "reservation size overflow accepted";
+	}
+	else if (arena_create_reserve(SIZE_MAX / 2, 0) != NULL)
+	{
+		fail = "an impossible reservation succeeded";
+	}
+	arena_destroy(&tiny);
+
+	if (!fail)
+	{
+		// the commit target is clamped to the reservation (commit_step 64 KiB, 100000 bytes reserved)
+		arena_t *a = arena_create_reserve(100000, 0);
+		if (!a || arena_alloc(a, 80000) == NULL)
+		{
+			fail = "allocation inside the reservation failed";
+		}
+		else if (arena_alloc(a, 30000) != NULL)
+		{
+			fail = "allocation beyond the reservation succeeded";
+		}
+		arena_destroy(&a);
+	}
+	return report("test_reserve_limits", fail);
+}
+
+static int
+test_overflow_guards(void)
+{
+	const char *fail = NULL;
+	// A hand-made arena_t whose offsets sit at the top of the address space: nothing is dereferenced.
+	arena_t fake = {SIZE_MAX, SIZE_MAX - 1, (uint8_t *)(uintptr_t)64, 0, 0, SIZE_MAX};
+	if (arena_alloc_aligned(&fake, 1, 4096) != NULL)
+	{
+		fail = "alignment padding overflow accepted";
+	}
+	else if (arena_alloc(&fake, 16) != NULL)
+	{
+		fail = "alloc past SIZE_MAX accepted";
+	}
+	else if (arena_alloc_array(&fake, 2, SIZE_MAX, 0) != NULL)
+	{
+		fail = "array size overflow accepted";
+	}
+	return report("test_overflow_guards", fail);
+}
+
+static int
 test_asan_poisoning(void)
 {
 #ifdef VA_ASAN
@@ -736,6 +830,9 @@ main(void)
 							test_alloc_zero_and_arrays,
 							test_realloc,
 							test_strings,
+							test_null_and_zero_guards,
+							test_reserve_limits,
+							test_overflow_guards,
 							test_asan_poisoning};
 
 	for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++)

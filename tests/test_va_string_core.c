@@ -267,6 +267,102 @@ test_robust_against_misuse(void **state)
 	assert_false(va_reserve(&b, SIZE_MAX)); /* overflow is refused, not wrapped */
 }
 
+static void
+test_empty_and_oversized_needles(void **state)
+{
+	(void)state;
+	va_str_t s = VA_LIT("hello");
+	va_str_t empty = VA_LIT("");
+	va_str_t long_needle = VA_LIT("hello world");
+	assert_true(va_starts_with(s, empty));
+	assert_true(va_ends_with(s, empty));
+	assert_int_equal(va_index_of(s, empty), 0);
+	assert_int_equal(va_last_index_of(s, empty), 5);
+	assert_int_equal(va_index_of(s, long_needle), -1);
+	assert_int_equal(va_last_index_of(s, long_needle), -1);
+	assert_int_equal(va_count(s, empty), 0);
+	assert_int_equal(va_count(s, long_needle), 0);
+	assert_true(va_eq(va_slice(s, 9, 20), empty)); /* start past the end clamps */
+	bool b = true;
+	assert_false(va_parse_i32(VA_LIT("3000000000"), &(int32_t){0})); /* fits long, not int32 */
+	assert_true(va_parse_bool(VA_LIT("true"), &b));
+}
+
+static void
+test_null_arguments_are_refused(void **state)
+{
+	(void)state;
+	va_str_t tok;
+	va_str_t rest = VA_LIT("a,b");
+	va_str_t pieces[2];
+	assert_false(va_split_next(NULL, ',', &tok));
+	assert_false(va_split_next(&rest, ',', NULL));
+	assert_int_equal(va_split(rest, ',', NULL, 2), 0);
+	assert_int_equal(va_split(rest, ',', pieces, 0), 0);
+
+	va_builder_t b = va_builder();
+	assert_false(va_reserve(NULL, 1));
+	assert_false(va_append_char(NULL, 'x'));
+	assert_false(va_append_repeat(NULL, 'x', 3));
+	assert_true(va_append_repeat(&b, 'x', 0)); /* nothing to add */
+	assert_true(va_append_cstr(&b, NULL));
+	assert_false(va_appendf(&b, NULL));
+	assert_false(va_join(NULL, pieces, 2, VA_LIT(",")));
+	assert_true(va_join(&b, NULL, 2, VA_LIT(","))); /* nothing to join */
+	assert_false(va_append_hex(NULL, "ab", 2));
+	assert_false(va_append_json_escaped(NULL, VA_LIT("x")));
+	assert_false(va_append_unescaped(NULL, VA_LIT("x")));
+	assert_false(va_replace_all(NULL, VA_LIT("a"), VA_LIT("b")));
+	assert_false(va_replace_all(&b, VA_LIT(""), VA_LIT("b"))); /* empty pattern */
+	assert_string_equal(va_cstr(NULL), "");
+
+	/* transforms on a builder with no buffer, or nothing worth changing, do nothing */
+	va_to_upper(NULL);
+	va_to_lower(NULL);
+	va_reverse(NULL);
+	va_to_upper(&b);
+	va_to_lower(&b);
+	va_reverse(&b);
+	assert_string_equal(va_cstr(&b), "");
+	va_builder_free(&b);
+}
+
+static void
+test_replace_all_without_a_match_keeps_the_text(void **state)
+{
+	(void)state;
+	va_builder_t b = va_builder_from(VA_LIT("abc"));
+	assert_true(va_replace_all(&b, VA_LIT("zz"), VA_LIT("y")));
+	assert_string_equal(va_cstr(&b), "abc");
+	va_builder_free(&b);
+}
+
+static void
+test_join_with_empty_separator_and_json_controls(void **state)
+{
+	(void)state;
+	const va_str_t parts[] = {VA_LIT("a"), VA_LIT("b")};
+	va_builder_t b = va_builder();
+	assert_true(va_join(&b, parts, 2, VA_LIT("")));
+	assert_string_equal(va_cstr(&b), "ab");
+	va_builder_reset(&b);
+	assert_true(va_append_json_escaped(&b, VA_LIT("\b\f\r\t\n\x01")));
+	assert_string_equal(va_cstr(&b), "\\b\\f\\r\\t\\n\\u0001");
+	va_builder_free(&b);
+}
+
+static void
+test_unescape_rejects_malformed_input(void **state)
+{
+	(void)state;
+	va_builder_t b = va_builder();
+	assert_false(va_append_unescaped(&b, VA_LIT("trailing backslash\\")));
+	assert_false(va_append_unescaped(&b, VA_LIT("\\q")));	/* unknown escape */
+	assert_false(va_append_unescaped(&b, VA_LIT("\\x4")));	/* short hex escape */
+	assert_false(va_append_unescaped(&b, VA_LIT("\\xZZ"))); /* not hex */
+	va_builder_free(&b);
+}
+
 int
 main(void)
 {
@@ -280,6 +376,11 @@ main(void)
 		cmocka_unit_test(test_builder_append),
 		cmocka_unit_test(test_builder_transforms),
 		cmocka_unit_test(test_robust_against_misuse),
+		cmocka_unit_test(test_empty_and_oversized_needles),
+		cmocka_unit_test(test_null_arguments_are_refused),
+		cmocka_unit_test(test_replace_all_without_a_match_keeps_the_text),
+		cmocka_unit_test(test_join_with_empty_separator_and_json_controls),
+		cmocka_unit_test(test_unescape_rejects_malformed_input),
 	};
 	return cmocka_run_group_tests(tests, NULL, NULL);
 }
