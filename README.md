@@ -17,6 +17,24 @@ In exactly one translation unit per header:
 #include "va_string.h"
 ```
 
+## Platforms
+
+| Target | How it is tested | Notes |
+|--------|------------------|-------|
+| Linux x86-64, gcc and clang | `make test`, `asan`, `valgrind`, `fuzz`, `cov` | the full suite, C99 to C23 (`make test-stds`) |
+| 32-bit x86 | `make test-m32` | `size_t` width, alignment and the overflow guards |
+| C++11 / 17 / 20 | `make test-cxx` (g++ and clang++, `-Werror -Wpedantic`) | include the headers from a C++ engine; `VA_LIT` uses a braced `va_str_t{...}` there |
+| Windows (mingw-w64) | `make test-mingw`, run under wine | the `VirtualAlloc` reserve path |
+| Embedded, no OS paging | `make test-embedded`: `VA_ARENA_NO_VM` and an arena in a static pool | runs natively, 64 and 32-bit |
+| ARM Cortex-M4 | `make test-arm`: compile and link with `arm-none-eabi-gcc` | built, not run |
+
+`make ports` runs all of them. The string library's cmocka tests run on the native targets only.
+
+Embedded recipe: define `VA_ARENA_NO_VM` (no `mmap`/`VirtualAlloc`; `arena_create_reserve` returns
+`NULL`) and point `VA_ARENA_MALLOC`/`VA_ARENA_REALLOC`/`VA_ARENA_FREE` at your own pool, then use
+fixed arenas (`arena_create`). `tests/embedded_smoke.c` is a complete example. Float parsing does
+not depend on the C locale, so `"1.5"` parses the same on every machine.
+
 ## Develop: only `make` + `docker` needed
 
 Everything (compilers, clang-format, sanitizers, valgrind, prek) lives in
@@ -32,6 +50,7 @@ make valgrind    # the plain binaries under valgrind, leaks fail
 make cov         # line coverage of include/, gated at COV_MIN (default 97)
 make fuzz        # libFuzzer (clang) on the parsers and the arena, FUZZ_TIME=60 seconds each; `make test` replays the seed corpora
 make test-stds   # both headers under c99, c11, c17, c23
+make ports       # 32-bit, C++, embedded (no VM), ARM Cortex-M and Windows (wine) builds, see Platforms
 make analyze     # gcc -fanalyzer + clang-tidy
 make format      # clang-format (make format-check only verifies)
 make check       # all of the above plus the prek hooks

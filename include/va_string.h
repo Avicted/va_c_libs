@@ -6,7 +6,7 @@
 
 //    va_string.h - stb-style C99 string toolkit
 //
-//    Version: 0.2.1
+//    Version: 0.2.2
 //
 //
 //    Usage:
