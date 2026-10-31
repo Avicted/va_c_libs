@@ -78,8 +78,13 @@ tests/              cmocka tests (va_string), self-running tests (va_arena), c99
 examples/           arena and string examples
 tools/commit-checker/  vendored conventional-commit checker
 tools/git-hooks/    git hook shims that run prek in docker
+tools/changelog.sh  builds CHANGELOG.md from conventional commits + version tags
 docker/             dev image
 ```
+
+`CHANGELOG.md` is generated (`make changelog`; `make new-version` does it for you), so don't edit it
+by hand (entries from before 1.3.0 live in `tools/changelog-legacy.md`). `feat`, `fix`, `perf`, `docs`, `refactor`, `build`, `ci`, `test` and `style` commits are listed;
+`chore` is not, and `!` or a `BREAKING CHANGE:` footer puts a commit under "Breaking changes".
 
 MPL-2.0 licensed, see [LICENSE](LICENSE): modified versions of these files must be published under
 the same license; using the headers unmodified in any project, including proprietary ones, is fine.

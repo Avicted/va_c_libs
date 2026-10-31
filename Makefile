@@ -34,7 +34,12 @@ help:
 hooks:
 	git config core.hooksPath tools/git-hooks
 
-## new-version@Release: bump VERSION (BUMP=major|minor|patch) on master, commit and tag vX.Y.Z
+## changelog@Release: regenerate CHANGELOG.md from the conventional commits and version tags
+.PHONY: changelog
+changelog:
+	@tools/changelog.sh > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
+
+## new-version@Release: bump VERSION (BUMP=major|minor|patch) on master, regenerate CHANGELOG.md, commit and tag vX.Y.Z
 BUMP ?=
 .PHONY: new-version
 new-version:
@@ -53,7 +58,8 @@ new-version:
 	new=$$major.$$minor.$$patch; tag=v$$new; \
 	if git rev-parse -q --verify "refs/tags/$$tag" >/dev/null; then echo "new-version: tag $$tag already exists"; exit 1; fi; \
 	echo "$$new" > VERSION && \
-	git commit -q -m "chore(release): $$tag" VERSION && \
+	tools/changelog.sh "$$tag" > CHANGELOG.md && \
+	git commit -q -m "chore(release): $$tag" VERSION CHANGELOG.md && \
 	git tag -a "$$tag" -m "va_c_libs $$new" && \
 	printf "$(CYAN)$$old -> $$new, tagged $$tag.$(RESET) Release it with: git push origin HEAD $$tag\n"
 
