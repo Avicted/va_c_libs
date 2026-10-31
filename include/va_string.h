@@ -65,7 +65,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+#define VA_LIT(s) (va_str_t{(s), sizeof(s) - 1})
+#else
 #define VA_LIT(s) ((va_str_t){(s), sizeof(s) - 1})
+#endif
 #define VA_FMT(v) (int)(v).len, (v).data
 
 #if defined(__MINGW32__)
@@ -81,7 +85,7 @@ extern "C"
 {
 #endif
 
-	typedef struct va_str
+	typedef struct va_str_s
 	{
 		const char *data;
 		size_t len;
@@ -89,7 +93,7 @@ extern "C"
 
 	struct arena;
 
-	typedef struct va_builder
+	typedef struct va_builder_s
 	{
 		char *data;
 		size_t len;
@@ -351,7 +355,7 @@ va__to_upper_c(char c)
 va_str_t
 va_str(const char *cstr)
 {
-	va_str_t s = {0};
+	va_str_t s = {NULL, 0};
 	if (cstr)
 	{
 		s.data = cstr;
@@ -372,7 +376,7 @@ va_strn(const char *p, size_t n)
 va_str_t
 va_view(const va_builder_t *b)
 {
-	va_str_t s = {0};
+	va_str_t s = {NULL, 0};
 	if (b && b->data)
 	{
 		s.data = b->data;
@@ -943,14 +947,14 @@ va_parse_bool(va_str_t s, bool *out)
 va_builder_t
 va_builder(void)
 {
-	va_builder_t b = {0};
+	va_builder_t b = {NULL, 0, 0, NULL};
 	return b;
 }
 
 va_builder_t
 va_builder_cap(size_t cap)
 {
-	va_builder_t b = {0};
+	va_builder_t b = {NULL, 0, 0, NULL};
 	if (cap > SIZE_MAX - 1)
 	{
 		return b;
@@ -969,7 +973,7 @@ va_builder_cap(size_t cap)
 va_builder_t
 va_builder_arena(struct arena *arena, size_t cap)
 {
-	va_builder_t b = {0};
+	va_builder_t b = {NULL, 0, 0, NULL};
 	b.arena = arena;
 	if (cap > 0)
 	{
