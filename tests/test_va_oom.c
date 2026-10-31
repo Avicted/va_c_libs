@@ -409,7 +409,8 @@ test_huge_requests_fail_cleanly(void **state)
 	va_builder_free(&b);
 
 	assert_false(va_append_repeat(&b, 'x', OOM_HUGE + 1));
-	assert_false(va_append_hex(&b, "ab", SIZE_MAX / 2));
+	/* len * 2 overflows size_t: rejected before the data is touched. */
+	assert_false(va_append_hex(&b, "ab", SIZE_MAX / 2 + 1));
 	assert_null(va_dup((va_str_t){"x", OOM_HUGE + 1}));
 }
 
