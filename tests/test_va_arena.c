@@ -728,7 +728,8 @@ test_reserve_limits(void)
 	{
 		fail = "reservation size overflow accepted";
 	}
-	else if (arena_create_reserve(SIZE_MAX / 2, 0) != NULL)
+	// no overflow, but more than any address space holds (SIZE_MAX / 2 is only 2 GiB on 32-bit)
+	else if (arena_create_reserve(SIZE_MAX - ((size_t)1 << 20), 0) != NULL)
 	{
 		fail = "an impossible reservation succeeded";
 	}
