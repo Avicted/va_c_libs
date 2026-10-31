@@ -201,9 +201,66 @@ $(addprefix stds-,$(STDS)): stds-%: tests/test_stds.c $(HEADERS)
 	@gcc -std=$(or $(STD_FLAG_$*),$*) -g -O0 $(WARN) -D_DEFAULT_SOURCE -Iinclude $< -o build/stds/$* -lm
 	@build/stds/$*
 
+# ---- ports: other word sizes, languages and platforms -----------------------------------------
+# The cmocka based string tests need a cmocka build per target, so the ports run the arena suite and
+# the smoke tests, which depend on the C library alone.
+
+PORT_TESTS := test-m32 test-cxx test-embedded test-arm test-mingw
+
+## ports@Test: the headers as 32-bit, C++, embedded (no VM), ARM Cortex-M (compile + link) and Windows (mingw under wine)
+.PHONY: ports $(PORT_TESTS)
+ports: $(PORT_TESTS)
+
+## test-m32@Test: the arena suite and the standards smoke test as 32-bit x86 (size_t, alignment, overflow guards)
+test-m32:
+	@mkdir -p build/m32
+	@echo "== m32: test_va_arena, test_stds"
+	@gcc -m32 $(CFLAGS) tests/test_va_arena.c -o build/m32/test_va_arena -lm && build/m32/test_va_arena >/dev/null
+	@gcc -m32 $(CFLAGS) tests/test_stds.c -o build/m32/test_stds -lm && build/m32/test_stds >/dev/null
+
+## test-cxx@Test: the headers compiled as C++11, C++17 and C++20 with g++ and clang++
+CXX_STDS  := c++11 c++17 c++20
+CXXFLAGS  := -g -O0 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wundef -D_DEFAULT_SOURCE -Iinclude
+test-cxx: $(foreach c,g++ clang++,$(addprefix cxx-$(c)-,$(CXX_STDS)))
+
+$(foreach c,g++ clang++,$(addprefix cxx-$(c)-,$(CXX_STDS))): cxx-%: tests/test_cxx.cpp $(HEADERS)
+	@mkdir -p build/cxx
+	@echo "== $(firstword $(subst -, ,$*)) -std=$(lastword $(subst -, ,$*))"
+	@$(firstword $(subst -, ,$*)) -std=$(lastword $(subst -, ,$*)) $(CXXFLAGS) $< -o build/cxx/$* && build/cxx/$* >/dev/null
+.PHONY: $(foreach c,g++ clang++,$(addprefix cxx-$(c)-,$(CXX_STDS)))
+
+## test-embedded@Test: VA_ARENA_NO_VM with an arena backed by a static pool, as 64-bit and 32-bit
+test-embedded:
+	@mkdir -p build/embedded
+	@echo "== embedded: gcc, gcc -m32, clang"
+	@gcc $(CFLAGS) tests/embedded_smoke.c -o build/embedded/gcc && build/embedded/gcc >/dev/null
+	@gcc -m32 $(CFLAGS) tests/embedded_smoke.c -o build/embedded/gcc32 && build/embedded/gcc32 >/dev/null
+	@clang $(CFLAGS) tests/embedded_smoke.c -o build/embedded/clang && build/embedded/clang >/dev/null
+
+## test-arm@Test: ARM Cortex-M4 (arm-none-eabi-gcc): the NO_VM smoke test and both headers compile and link
+ARM_CC    := arm-none-eabi-gcc
+ARM_FLAGS := -std=c11 -Os -mcpu=cortex-m4 -mthumb -Wall -Wextra -Werror -Wpedantic -Iinclude --specs=nosys.specs
+test-arm:
+	@if ! command -v $(ARM_CC) >/dev/null 2>&1; then \
+		if [ -n "$$VA_IN_CONTAINER" ]; then echo "test-arm: $(ARM_CC) is missing from the dev image"; exit 1; fi; \
+		echo "== arm: SKIPPED ($(ARM_CC) not installed; the dev image has it)"; exit 0; fi; \
+	mkdir -p build/arm; echo "== arm: cortex-m4"; \
+	$(ARM_CC) $(ARM_FLAGS) tests/embedded_smoke.c -o build/arm/embedded_smoke.elf && \
+	$(ARM_CC) $(ARM_FLAGS) -DVA_ARENA_NO_VM tests/test_stds.c -o build/arm/test_stds.elf
+
+## test-mingw@Test: the arena suite and the standards smoke test built for Windows (mingw-w64), run under wine
+MINGW_CC := x86_64-w64-mingw32-gcc
+test-mingw:
+	@mkdir -p build/mingw
+	@echo "== mingw: test_va_arena, test_stds (wine)"
+	@$(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/test_va_arena.c -o build/mingw/test_va_arena.exe
+	@$(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/test_stds.c -o build/mingw/test_stds.exe
+	@export WINEDEBUG=-all WINEPREFIX=$$PWD/build/mingw/wine; \
+		wine build/mingw/test_va_arena.exe >/dev/null && wine build/mingw/test_stds.exe >/dev/null
+
 # ---- quality -------------------------------------------------------------------------------
 
-FIRST_PARTY := include/*.h tests/*.c tests/fuzz/*.c tests/fuzz/*.h examples/*.c
+FIRST_PARTY := include/*.h tests/*.c tests/*.cpp tests/fuzz/*.c tests/fuzz/*.h examples/*.c
 
 ## format@Quality: clang-format every first-party C source in place (the vendored checker is excluded)
 .PHONY: format
@@ -265,5 +322,6 @@ check:
 	$(MAKE) --no-print-directory valgrind
 	$(MAKE) --no-print-directory cov
 	$(MAKE) --no-print-directory test-stds
+	$(MAKE) --no-print-directory ports
 	$(MAKE) --no-print-directory analyze
 	$(MAKE) --no-print-directory lint
