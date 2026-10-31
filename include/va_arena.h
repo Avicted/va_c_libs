@@ -22,7 +22,7 @@
 
 //    va_arena.h - stb-style C99/C11 arena allocator
 //
-//    Version: 0.4.0
+//    Version: 0.5.0
 //
 //
 //    Two kinds of arena:
@@ -59,6 +59,14 @@
 //
 //    AddressSanitizer: under ASan the unused tail of an arena (and anything popped by a temp scope
 //    or reset) is poisoned, so stray accesses past an allocation into it are reported.
+//
+//    Allocator override (malloc'd arenas only; override all three or none):
+//
+//        #define VA_ARENA_MALLOC(sz)      my_alloc(sz)
+//        #define VA_ARENA_REALLOC(p, sz)  my_realloc(p, sz)
+//        #define VA_ARENA_FREE(p)         my_free(p)
+//        #define VA_ARENA_IMPLEMENTATION
+//        #include "va_arena.h"
 //
 //    Thread Safety:
 //    - This arena implementation is NOT thread-safe.
@@ -226,6 +234,12 @@ extern "C"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifndef VA_ARENA_MALLOC
+#define VA_ARENA_MALLOC(sz)		malloc(sz)
+#define VA_ARENA_REALLOC(p, sz) realloc(p, sz)
+#define VA_ARENA_FREE(p)		free(p)
+#endif
 
 #if !defined(VA_ARENA_NO_VM)
 #if defined(_WIN32)
@@ -411,16 +425,16 @@ arena_create(size_t size)
 		return NULL;
 	}
 
-	arena_t *arena = (arena_t *)malloc(sizeof(arena_t));
+	arena_t *arena = (arena_t *)VA_ARENA_MALLOC(sizeof(arena_t));
 	if (!arena)
 	{
 		return NULL;
 	}
 
-	arena->memory = (uint8_t *)malloc(size);
+	arena->memory = (uint8_t *)VA_ARENA_MALLOC(size);
 	if (!arena->memory)
 	{
-		free(arena);
+		VA_ARENA_FREE(arena);
 		return NULL;
 	}
 
@@ -500,10 +514,10 @@ arena_destroy(arena_t **arena)
 			*arena = NULL;
 			return;
 		}
-		free((*arena)->memory);
+		VA_ARENA_FREE((*arena)->memory);
 		(*arena)->memory = NULL;
 		(*arena)->used = 0;
-		free(*arena);
+		VA_ARENA_FREE(*arena);
 		*arena = NULL;
 	}
 }
@@ -734,7 +748,7 @@ arena_expand(arena_t *arena, size_t new_size)
 	}
 
 	VA_UNPOISON(arena->memory, arena->size);
-	uint8_t *new_memory = (uint8_t *)realloc(arena->memory, new_size);
+	uint8_t *new_memory = (uint8_t *)VA_ARENA_REALLOC(arena->memory, new_size);
 	if (!new_memory)
 	{
 		VA_POISON(arena->memory + arena->used, arena->size - arena->used);
