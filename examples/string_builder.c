@@ -69,6 +69,18 @@ main(void)
 		printf("json: %s\n", va_cstr(&json));
 	}
 
+	/* and back: decode hex text ("de ad:0xBE,ef") into raw bytes */
+	VaBuilder decoded = va_builder();
+	if (va_append_hex_decoded(&decoded, VA_LIT("de ad:0xBE,ef")))
+	{
+		printf("decoded %zu bytes, first 0x%02x\n", decoded.len, (unsigned)(unsigned char)decoded.data[0]);
+	}
+	else
+	{
+		ok = false;
+	}
+
+	va_builder_free(&decoded);
 	va_builder_free(&json);
 	va_builder_free(&list);
 	va_builder_free(&report);

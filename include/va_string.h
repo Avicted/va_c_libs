@@ -6,7 +6,7 @@
 
 //    va_string.h - stb-style C99 string toolkit
 //
-//    Version: 0.1.0
+//    Version: 0.2.0
 //
 //
 //    Usage:
@@ -271,6 +271,13 @@ extern "C"
 	 * a partial result (reset it). */
 	bool
 	va_append_unescaped(VaBuilder *b, VaStr s);
+
+	/* Appends the bytes of hex text: digit pairs, either case, optionally separated by
+	 * whitespace, ',' or ':', each optionally 0x-prefixed ("01 03 0x00", "de:ad:BE:EF").
+	 * The inverse of va_append_hex. False on allocation failure, a non-hex character or an
+	 * odd digit count (also a separator splitting a pair); b may then hold a partial result. */
+	bool
+	va_append_hex_decoded(VaBuilder *b, VaStr s);
 
 	/* --- Builder transform (ASCII) --- */
 
@@ -1324,6 +1331,53 @@ va_append_unescaped(VaBuilder *b, VaStr s)
 		}
 	}
 	return true;
+}
+
+bool
+va_append_hex_decoded(VaBuilder *b, VaStr s)
+{
+	if (!b || (s.len > 0 && !s.data))
+	{
+		return false;
+	}
+	int hi = -1; /* first digit of the pair being read */
+	for (size_t i = 0; i < s.len; i++)
+	{
+		char c = s.data[i];
+		if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',' || c == ':')
+		{
+			if (hi >= 0)
+			{
+				return false; /* separator in the middle of a byte */
+			}
+			continue;
+		}
+		if (hi < 0 && c == '0' && i + 1 < s.len && (s.data[i + 1] == 'x' || s.data[i + 1] == 'X'))
+		{
+			if (i + 2 >= s.len || va__hex_val(s.data[i + 2]) < 0)
+			{
+				return false; /* prefix without digits */
+			}
+			i++;
+			continue;
+		}
+		int v = va__hex_val(c);
+		if (v < 0)
+		{
+			return false;
+		}
+		if (hi < 0)
+		{
+			hi = v;
+			continue;
+		}
+		if (!va_append_char(b, (char)(hi << 4 | v)))
+		{
+			return false;
+		}
+		hi = -1;
+	}
+	return hi < 0;
 }
 
 /* ---- builder transform ---- */

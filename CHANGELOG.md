@@ -1,6 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- `va_string.h` 0.2.0: `va_append_hex_decoded`, the inverse of `va_append_hex`. It reads hex digit pairs
+  (either case), optionally separated by whitespace, `,` or `:`, and optionally `0x`-prefixed per byte.
+
 ## 1.2.0
+
+(1.1.0 was an internal version and was never published.)
 
 - License changed from MIT to MPL-2.0. Every source file now carries the MPL notice, so a copied
   header keeps its license.

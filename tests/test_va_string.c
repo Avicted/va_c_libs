@@ -63,6 +63,59 @@ test_append_hex(void **state)
 }
 
 static void
+test_append_hex_decoded(void **state)
+{
+	(void)state;
+	const uint8_t want[] = {0x01, 0x03, 0x00, 0xAB, 0xFF};
+	const VaStr good[] = {VA_LIT("010300abff"), VA_LIT("01 03 00 AB ff"), VA_LIT("0x01,0x03:0x00\tAb\r\nFF"),
+						  VA_LIT("  01 03 00 ab ff  ")};
+
+	for (size_t i = 0; i < sizeof good / sizeof good[0]; i++)
+	{
+		VaBuilder b = va_builder();
+		assert_true(va_append_hex_decoded(&b, good[i]));
+		assert_int_equal(b.len, sizeof want);
+		assert_memory_equal(b.data, want, sizeof want);
+		va_builder_free(&b);
+	}
+
+	/* round trip with the encoder, including a NUL byte */
+	const uint8_t raw[] = {0x00, 0x7F, 0x80, 0xFE};
+	VaBuilder hex = va_builder();
+	VaBuilder back = va_builder();
+	assert_true(va_append_hex(&hex, raw, sizeof raw));
+	assert_true(va_append_hex_decoded(&back, va_view(&hex)));
+	assert_int_equal(back.len, sizeof raw);
+	assert_memory_equal(back.data, raw, sizeof raw);
+	va_builder_free(&hex);
+	va_builder_free(&back);
+}
+
+static void
+test_append_hex_decoded_edges(void **state)
+{
+	(void)state;
+	VaBuilder b = va_builder();
+
+	/* empty input is fine and appends nothing; NULL data with len 0 too */
+	assert_true(va_append_hex_decoded(&b, VA_LIT("")));
+	assert_true(va_append_hex_decoded(&b, (VaStr){NULL, 0}));
+	assert_int_equal(b.len, 0);
+	assert_false(va_append_hex_decoded(&b, (VaStr){NULL, 2}));
+	assert_false(va_append_hex_decoded(NULL, VA_LIT("00")));
+	va_builder_free(&b);
+
+	const VaStr bad[] = {VA_LIT("0"),  VA_LIT("012"), VA_LIT("0 1"), VA_LIT("zz"), VA_LIT("0g"),
+						 VA_LIT("0x"), VA_LIT("0x0"), VA_LIT("x01"), VA_LIT("-1"), VA_LIT("01 0x")};
+	for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+	{
+		VaBuilder r = va_builder();
+		assert_false(va_append_hex_decoded(&r, bad[i]));
+		va_builder_free(&r);
+	}
+}
+
+static void
 test_append_json_escaped(void **state)
 {
 	(void)state;
@@ -188,6 +241,8 @@ main(void)
 		cmocka_unit_test(test_parse_long_bases),
 		cmocka_unit_test(test_parse_long_rejects_garbage),
 		cmocka_unit_test(test_append_hex),
+		cmocka_unit_test(test_append_hex_decoded),
+		cmocka_unit_test(test_append_hex_decoded_edges),
 		cmocka_unit_test(test_append_json_escaped),
 		cmocka_unit_test(test_append_unescaped),
 		cmocka_unit_test(test_append_unescaped_embedded_nul),
