@@ -38,7 +38,14 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	}
 
 	(void)va_parse_float(s, &f);
-	(void)va_parse_double(s, &d);
+	if (va_parse_double(s, &d) && d - d == 0) /* finite: it prints with %.17g and parses back unchanged */
+	{
+		va_builder_t text = va_builder();
+		double again = 0;
+		CHECK(va_appendf(&text, "%.17g", d));
+		CHECK(va_parse_double(va_view(&text), &again) && again == d);
+		va_builder_free(&text);
+	}
 	(void)va_parse_bool(s, &b);
 	return 0;
 }

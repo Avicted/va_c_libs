@@ -10,7 +10,9 @@
 #include <stddef.h>
 
 #include <cmocka.h>
+#include <locale.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
@@ -157,6 +159,47 @@ test_split_and_tokens(void **state)
 	assert_true(va_eq(parts[0], VA_LIT("x")));
 	assert_true(va_eq(parts[2], VA_LIT("z")));
 	assert_int_equal(va_split(VA_LIT("x y"), ' ', parts, 3), 2);
+}
+
+/* Under a locale whose decimal separator is a comma, text is still "1.5", and "1,5" is still not a number. */
+static void
+test_parse_float_ignores_locale(void **state)
+{
+	(void)state;
+	static const char *const candidates[] = {"de_DE.UTF-8", "fi_FI.UTF-8", "sv_SE.UTF-8", "fr_FR.UTF-8",
+											 "de_DE.utf8",	"fi_FI.utf8",  "sv_SE.utf8",  "fr_FR.utf8"};
+	const char *saved = setlocale(LC_NUMERIC, NULL);
+	char previous[64];
+	snprintf(previous, sizeof(previous), "%s", saved ? saved : "C");
+
+	bool found = false;
+	for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]) && !found; i++)
+	{
+		const char *name = setlocale(LC_NUMERIC, candidates[i]);
+		found = name && localeconv()->decimal_point[0] == ',';
+	}
+	if (!found)
+	{
+		setlocale(LC_NUMERIC, previous);
+		skip(); /* no comma-decimal locale installed */
+	}
+
+	double d = 0;
+	bool dot = va_parse_double(VA_LIT("1.5"), &d);
+	bool dot_value = fabs(d - 1.5) < 1e-12;
+	bool exp_ok = va_parse_double(VA_LIT("-2.25e2"), &d) && fabs(d + 225.0) < 1e-9;
+	float f = 0;
+	bool flt = va_parse_float(VA_LIT(" 0.25 "), &f) && fabsf(f - 0.25f) < 1e-6f;
+	bool comma = va_parse_double(VA_LIT("1,5"), &d);
+	bool two_points = va_parse_double(VA_LIT("1.5.2"), &d);
+	setlocale(LC_NUMERIC, previous);
+
+	assert_true(dot);
+	assert_true(dot_value);
+	assert_true(exp_ok);
+	assert_true(flt);
+	assert_false(comma);
+	assert_false(two_points);
 }
 
 static void
@@ -373,6 +416,7 @@ main(void)
 		cmocka_unit_test(test_trim_slice_strip),
 		cmocka_unit_test(test_split_and_tokens),
 		cmocka_unit_test(test_parse_numbers),
+		cmocka_unit_test(test_parse_float_ignores_locale),
 		cmocka_unit_test(test_builder_append),
 		cmocka_unit_test(test_builder_transforms),
 		cmocka_unit_test(test_robust_against_misuse),

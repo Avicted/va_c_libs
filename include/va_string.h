@@ -323,6 +323,7 @@ extern "C"
 #endif
 
 #include <errno.h>
+#include <locale.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -885,9 +886,37 @@ va_parse_double(va_str_t s, double *out)
 	{
 		return false;
 	}
-	char buf[64];
-	memcpy(buf, s.data, s.len);
-	buf[s.len] = '\0';
+	/* strtod reads the decimal separator of the current locale (a comma under de_DE). The text is
+	 * always C-locale ("1.5"): swap its '.' for the locale's separator, and refuse text that uses
+	 * the locale's own separator. */
+	const char *point = localeconv()->decimal_point;
+	size_t point_len = point ? strlen(point) : 0;
+	if (point_len == 0 || point_len > 8)
+	{
+		point = ".";
+		point_len = 1;
+	}
+	char buf[64 + 8];
+	size_t n = 0;
+	bool swapped = false; /* only the first '.' is swapped; a second one still fails the parse */
+	for (size_t i = 0; i < s.len; i++)
+	{
+		if (s.data[i] == '.' && !swapped)
+		{
+			memcpy(buf + n, point, point_len);
+			n += point_len;
+			swapped = true;
+		}
+		else if (point[0] != '.' && s.data[i] == point[0])
+		{
+			return false; /* valid text never holds a locale separator byte */
+		}
+		else
+		{
+			buf[n++] = s.data[i];
+		}
+	}
+	buf[n] = '\0';
 
 	char *end;
 	errno = 0;
