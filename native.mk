@@ -1,7 +1,7 @@
 # The targets that run on the toolchain itself: included by the Makefile when make runs on the
 # host with NATIVE=1, and always inside the dev container (docker/Dockerfile.development).
 VERSION := $(shell cat VERSION)
-COV_MIN ?= 90
+COV_MIN ?= 97
 
 # Parallel jobs: all cores but one (the same formula as the Makefile). Every recipe below is split
 # per binary / file, so -j has something to spread.
@@ -34,7 +34,7 @@ fl_clang      :=
 fl_gcc-asan   := $(SAN)
 fl_clang-asan := $(SAN)
 
-LIB_TESTS  := test_va_arena test_va_string test_va_string_core test_va_string_arena
+LIB_TESTS  := test_va_arena test_va_oom test_va_string test_va_string_core test_va_string_arena
 EXAMPLES   := arena_basic arena_aligned arena_lifetimes string_views string_builder string_arena
 
 HEADERS := $(wildcard include/*.h)
@@ -44,6 +44,11 @@ define VARIANT_RULES
 build/$(1)/test_va_arena: tests/test_va_arena.c $(HEADERS)
 	@mkdir -p $$(@D)
 	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) $$< -o $$@ -lm
+
+# test_va_oom builds both libraries itself, against a failing allocator.
+build/$(1)/test_va_oom: tests/test_va_oom.c $(HEADERS)
+	@mkdir -p $$(@D)
+	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STRING_ARENA $$< -o $$@ -lcmocka -lm
 
 build/$(1)/test_va_string build/$(1)/test_va_string_core build/$(1)/test_va_string_arena: build/$(1)/%: tests/%.c tests/impl.c $(HEADERS)
 	@mkdir -p $$(@D)
@@ -133,6 +138,10 @@ build/cov/test_va_arena: tests/test_va_arena.c $(HEADERS)
 	@mkdir -p $(@D)
 	gcc $(CFLAGS) --coverage $< -o $@ -lm
 
+build/cov/test_va_oom: tests/test_va_oom.c $(HEADERS)
+	@mkdir -p $(@D)
+	gcc $(CFLAGS) --coverage -DVA_STRING_ARENA $< -o $@ -lcmocka -lm
+
 build/cov/test_va_string build/cov/test_va_string_core build/cov/test_va_string_arena: build/cov/%: tests/%.c tests/impl.c $(HEADERS)
 	@mkdir -p $(@D)
 	gcc $(CFLAGS) --coverage -DVA_STRING_ARENA tests/impl.c $< -o $@ -lcmocka -lm
@@ -175,8 +184,8 @@ format-check:
 	clang-format --dry-run --Werror $(FIRST_PARTY)
 
 ## analyze@Quality: gcc -fanalyzer over the test TUs, then clang-tidy over tests and examples
-ANALYZE_GCC_TESTS := tests/impl.c tests/test_va_arena.c
-TIDY_TESTS        := tests/impl.c tests/test_va_arena.c tests/test_va_string.c tests/test_va_string_core.c tests/test_va_string_arena.c
+ANALYZE_GCC_TESTS := tests/impl.c tests/test_va_arena.c tests/test_va_oom.c
+TIDY_TESTS        := tests/impl.c tests/test_va_arena.c tests/test_va_oom.c tests/test_va_string.c tests/test_va_string_core.c tests/test_va_string_arena.c
 EXAMPLE_SRCS      := $(wildcard examples/*.c)
 ANALYZE_TARGETS   := $(addprefix analyze-gcc-,$(ANALYZE_GCC_TESTS) $(EXAMPLE_SRCS)) \
                      $(addprefix analyze-tidy-,$(TIDY_TESTS) $(EXAMPLE_SRCS))

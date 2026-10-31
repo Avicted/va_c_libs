@@ -4,7 +4,7 @@
 DEV_IMAGE ?= va-c-libs-dev
 VERSION   := $(shell cat VERSION)
 
-COV_MIN ?= 90
+COV_MIN ?= 97
 
 # Parallel jobs: all cores but one.
 JOBS ?= $(shell n=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2); [ $$n -gt 1 ] && echo $$((n - 1)) || echo 1)
