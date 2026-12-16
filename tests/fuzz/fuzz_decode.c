@@ -13,34 +13,34 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	va_str_t s = {(const char *)data, size};
 
 	/* hex text -> bytes: every byte needs at least two characters of the input */
-	va_builder_t decoded = va_builder();
-	if (va_append_hex_decoded(&decoded, s))
+	va_str_builder_t decoded = va_str_builder();
+	if (va_str_append_hex_decoded(&decoded, s))
 	{
 		CHECK(decoded.len <= size / 2);
 	}
-	va_builder_free(&decoded);
+	va_str_builder_free(&decoded);
 
 	/* bytes -> hex -> bytes is the identity */
-	va_builder_t hex = va_builder();
-	va_builder_t back = va_builder();
-	CHECK(va_append_hex(&hex, data, size));
+	va_str_builder_t hex = va_str_builder();
+	va_str_builder_t back = va_str_builder();
+	CHECK(va_str_append_hex(&hex, data, size));
 	CHECK(hex.len == size * 2);
-	CHECK(va_append_hex_decoded(&back, va_view(&hex)));
+	CHECK(va_str_append_hex_decoded(&back, va_str_view(&hex)));
 	CHECK(back.len == size && (size == 0 || memcmp(back.data, data, size) == 0));
-	va_builder_free(&hex);
-	va_builder_free(&back);
+	va_str_builder_free(&hex);
+	va_str_builder_free(&back);
 
 	/* C escapes never produce more bytes than they read */
-	va_builder_t unescaped = va_builder();
-	if (va_append_unescaped(&unescaped, s))
+	va_str_builder_t unescaped = va_str_builder();
+	if (va_str_append_unescaped(&unescaped, s))
 	{
 		CHECK(unescaped.len <= size);
 	}
-	va_builder_free(&unescaped);
+	va_str_builder_free(&unescaped);
 
 	/* JSON escaping: no raw quote or control character survives, and nothing is lost */
-	va_builder_t json = va_builder();
-	CHECK(va_append_json_escaped(&json, s));
+	va_str_builder_t json = va_str_builder();
+	CHECK(va_str_append_json_escaped(&json, s));
 	CHECK(json.len >= size);
 	for (size_t i = 0; i < json.len; i++)
 	{
@@ -53,6 +53,6 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		}
 		CHECK(c != '"' && c >= 0x20);
 	}
-	va_builder_free(&json);
+	va_str_builder_free(&json);
 	return 0;
 }

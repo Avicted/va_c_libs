@@ -88,8 +88,8 @@ usage(FILE *fp, const char *prog)
 const char *
 flag_value(const char *arg, const char *flag)
 {
-	va_str_t f = va_str(flag);
-	if (!va_starts_with(va_str(arg), f) || arg[f.len] != '=')
+	va_str_t f = va_str_from(flag);
+	if (!va_str_starts_with(va_str_from(arg), f) || arg[f.len] != '=')
 	{
 		return NULL;
 	}
@@ -122,20 +122,20 @@ parse_args(int argc, const char *argv[], struct check_config *cfg, const char **
 	for (int i = 1; i < argc; i++)
 	{
 		const char *arg = argv[i];
-		va_str_t a = va_str(arg);
+		va_str_t a = va_str_from(arg);
 		const char *val;
 
-		if (va_eq(a, VA_LIT("-h")) || va_eq(a, VA_LIT("--help")))
+		if (va_str_eq(a, VA_STR_LIT("-h")) || va_str_eq(a, VA_STR_LIT("--help")))
 		{
 			usage(stdout, argv[0]);
 			return OPTS_DONE;
 		}
-		if (va_eq(a, VA_LIT("-V")) || va_eq(a, VA_LIT("--version")))
+		if (va_str_eq(a, VA_STR_LIT("-V")) || va_str_eq(a, VA_STR_LIT("--version")))
 		{
 			printf("check_commits %s\n", CHECK_COMMITS_VERSION);
 			return OPTS_DONE;
 		}
-		if (va_eq(a, VA_LIT("--require-signed")))
+		if (va_str_eq(a, VA_STR_LIT("--require-signed")))
 		{
 			cfg->require_signed = 1;
 			continue;

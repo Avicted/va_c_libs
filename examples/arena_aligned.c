@@ -17,9 +17,9 @@
 
 typedef struct
 {
-	VA_ALIGNAS(32) int id;
-	VA_ALIGNAS(32) double position[3];
-	VA_ALIGNAS(32) char name[32];
+	VA_ARENA_ALIGNAS(32) int id;
+	VA_ARENA_ALIGNAS(32) double position[3];
+	VA_ARENA_ALIGNAS(32) char name[32];
 } Entity;
 
 int
@@ -27,7 +27,7 @@ main(void)
 {
 	printf("va_c_arena - Aligned Entity Allocation Example\n\n");
 
-	arena_t *arena = arena_create(ARENA_SIZE);
+	va_arena_t *arena = va_arena_create(ARENA_SIZE);
 	if (!arena)
 	{
 		fprintf(stderr, "Failed to create arena\n");
@@ -35,11 +35,11 @@ main(void)
 	}
 
 	// Allocate all entities at once, aligned to 32 bytes
-	Entity *entities = (Entity *)arena_alloc_aligned(arena, sizeof(Entity) * ENTITY_COUNT, 32);
+	Entity *entities = (Entity *)va_arena_alloc_aligned(arena, sizeof(Entity) * ENTITY_COUNT, 32);
 	if (!entities)
 	{
 		fprintf(stderr, "Failed to allocate aligned entities\n");
-		arena_destroy(&arena);
+		va_arena_destroy(&arena);
 		return 1;
 	}
 
@@ -77,13 +77,13 @@ main(void)
 	}
 
 	printf("Arena created and memory allocated successfully.\n");
-	printf("Total arena size:\t\t%zu bytes\n", arena_total_size(arena));
-	printf("Memory used in arena:\t\t%zu bytes\n", arena_used_size(arena));
-	printf("Memory available in arena:\t%zu bytes\n", arena_total_size(arena) - arena_used_size(arena));
+	printf("Total arena size:\t\t%zu bytes\n", va_arena_total_size(arena));
+	printf("Memory used in arena:\t\t%zu bytes\n", va_arena_used_size(arena));
+	printf("Memory available in arena:\t%zu bytes\n", va_arena_total_size(arena) - va_arena_used_size(arena));
 
-	arena_destroy(&arena);
+	va_arena_destroy(&arena);
 
-	if (arena_used_size(arena) != 0)
+	if (va_arena_used_size(arena) != 0)
 	{
 		fprintf(stderr, "Arena was not destroyed properly, memory still used.\n");
 		return 1;

@@ -60,10 +60,10 @@ oom_realloc(void *p, size_t n)
 #define VA_ARENA_IMPLEMENTATION
 #include "va_arena.h"
 
-#define VA_STRING_MALLOC(sz)	 oom_malloc(sz)
-#define VA_STRING_REALLOC(p, sz) oom_realloc(p, sz)
-#define VA_STRING_FREE(p)		 free(p)
-#define VA_STRING_IMPLEMENTATION
+#define VA_STR_MALLOC(sz)	  oom_malloc(sz)
+#define VA_STR_REALLOC(p, sz) oom_realloc(p, sz)
+#define VA_STR_FREE(p)		  free(p)
+#define VA_STR_IMPLEMENTATION
 #include "va_string.h"
 
 /* An operation runs a whole scenario and cleans up after itself. It returns true when everything
@@ -97,7 +97,7 @@ sweep(oom_op_t op)
 
 /* The builder invariants every failure must preserve. */
 static bool
-builder_sane(const va_builder_t *b)
+builder_sane(const va_str_builder_t *b)
 {
 	if (!b->data)
 	{
@@ -111,46 +111,46 @@ builder_sane(const va_builder_t *b)
 static bool
 op_arena_create(void)
 {
-	arena_t *a = arena_create(64);
+	va_arena_t *a = va_arena_create(64);
 	if (!a)
 	{
 		return false;
 	}
-	arena_destroy(&a);
+	va_arena_destroy(&a);
 	return true;
 }
 
 static bool
 op_arena_expand(void)
 {
-	arena_t *a = arena_create(32);
+	va_arena_t *a = va_arena_create(32);
 	if (!a)
 	{
 		return false;
 	}
-	char *p = (char *)arena_alloc(a, 16);
+	char *p = (char *)va_arena_alloc(a, 16);
 	memset(p, 'x', 16);
-	bool ok = arena_expand(a, 4096) != NULL;
+	bool ok = va_arena_expand(a, 4096) != NULL;
 	if (!ok)
 	{
-		assert_int_equal(arena_total_size(a), 32); /* untouched, so p is still valid */
+		assert_int_equal(va_arena_total_size(a), 32); /* untouched, so p is still valid */
 		assert_int_equal(p[15], 'x');
 	}
-	assert_non_null(arena_alloc(a, 8));
-	arena_destroy(&a);
+	assert_non_null(va_arena_alloc(a, 8));
+	va_arena_destroy(&a);
 	return ok;
 }
 
 static bool
 op_arena_realloc_growth(void)
 {
-	arena_t *a = arena_create(16);
+	va_arena_t *a = va_arena_create(16);
 	if (!a)
 	{
 		return false;
 	}
-	bool ok = arena_expand(a, 64) != NULL && arena_expand(a, 256) != NULL && arena_expand(a, 1024) != NULL;
-	arena_destroy(&a);
+	bool ok = va_arena_expand(a, 64) != NULL && va_arena_expand(a, 256) != NULL && va_arena_expand(a, 1024) != NULL;
+	va_arena_destroy(&a);
 	return ok;
 }
 
@@ -159,17 +159,17 @@ op_arena_realloc_growth(void)
 static bool
 op_builder_from(void)
 {
-	va_builder_t b = va_builder_from(VA_LIT("hello, world"));
+	va_str_builder_t b = va_str_builder_from(VA_STR_LIT("hello, world"));
 	assert_true(builder_sane(&b));
 	bool ok = b.data && strcmp(b.data, "hello, world") == 0;
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
 static bool
 op_dup(void)
 {
-	char *p = va_dup(VA_LIT("duplicate me"));
+	char *p = va_str_dup(VA_STR_LIT("duplicate me"));
 	if (!p)
 	{
 		return false;
@@ -182,81 +182,82 @@ op_dup(void)
 static bool
 op_append_growth(void)
 {
-	va_builder_t b = va_builder();
+	va_str_builder_t b = va_str_builder();
 	bool ok = true;
 	for (int i = 0; i < 40 && ok; i++)
 	{
-		ok = va_append_cstr(&b, "0123456789");
+		ok = va_str_append_cstr(&b, "0123456789");
 		assert_true(builder_sane(&b));
 	}
 	if (ok)
 	{
 		assert_int_equal(b.len, 400);
 	}
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
 static bool
 op_append_char_repeat(void)
 {
-	va_builder_t b = va_builder();
-	bool ok = va_append_char(&b, 'a') && va_append_repeat(&b, '-', 100) && va_append_char(&b, 'z');
+	va_str_builder_t b = va_str_builder();
+	bool ok = va_str_append_char(&b, 'a') && va_str_append_repeat(&b, '-', 100) && va_str_append_char(&b, 'z');
 	assert_true(builder_sane(&b));
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
 static bool
 op_appendf(void)
 {
-	va_builder_t b = va_builder();
-	bool ok = va_appendf(&b, "%d-%s-%0100d", 42, "text", 7) && va_appendf(&b, "%s", "tail");
+	va_str_builder_t b = va_str_builder();
+	bool ok = va_str_appendf(&b, "%d-%s-%0100d", 42, "text", 7) && va_str_appendf(&b, "%s", "tail");
 	assert_true(builder_sane(&b));
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
 static bool
 op_join(void)
 {
-	const va_str_t parts[] = {VA_LIT("alpha"), VA_LIT("beta"), VA_LIT("gamma"), VA_LIT("delta"), VA_LIT("epsilon")};
-	va_builder_t b = va_builder();
-	bool ok = va_join(&b, parts, sizeof(parts) / sizeof(parts[0]), VA_LIT(", "));
+	const va_str_t parts[] = {VA_STR_LIT("alpha"), VA_STR_LIT("beta"), VA_STR_LIT("gamma"), VA_STR_LIT("delta"),
+							  VA_STR_LIT("epsilon")};
+	va_str_builder_t b = va_str_builder();
+	bool ok = va_str_join(&b, parts, sizeof(parts) / sizeof(parts[0]), VA_STR_LIT(", "));
 	assert_true(builder_sane(&b));
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
 static bool
 op_replace_all(void)
 {
-	va_builder_t b = va_builder_cap(8);
-	bool ok = va_append(&b, VA_LIT("a,b,c,d,e,f,g,h,i,j,k,l"));
+	va_str_builder_t b = va_str_builder_cap(8);
+	bool ok = va_str_append(&b, VA_STR_LIT("a,b,c,d,e,f,g,h,i,j,k,l"));
 	if (ok)
 	{
-		ok = va_replace_all(&b, VA_LIT(","), VA_LIT(" and then "));
+		ok = va_str_replace_all(&b, VA_STR_LIT(","), VA_STR_LIT(" and then "));
 		assert_true(builder_sane(&b));
 		if (ok)
 		{
-			assert_true(va_starts_with(va_view(&b), VA_LIT("a and then b")));
+			assert_true(va_str_starts_with(va_str_view(&b), VA_STR_LIT("a and then b")));
 		}
 		else
 		{
-			assert_true(va_eq(va_view(&b), VA_LIT("a,b,c,d,e,f,g,h,i,j,k,l"))); /* unchanged on failure */
+			assert_true(va_str_eq(va_str_view(&b), VA_STR_LIT("a,b,c,d,e,f,g,h,i,j,k,l"))); /* unchanged on failure */
 		}
 	}
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
 static bool
 op_pad_right(void)
 {
-	va_builder_t b = va_builder();
-	bool ok = va_append_cstr(&b, "ab") && va_pad_right(&b, 300, '.');
+	va_str_builder_t b = va_str_builder();
+	bool ok = va_str_append_cstr(&b, "ab") && va_str_pad_right(&b, 300, '.');
 	assert_true(builder_sane(&b));
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
@@ -264,43 +265,44 @@ static bool
 op_hex(void)
 {
 	static const unsigned char bytes[] = {0x00, 0x01, 0xde, 0xad, 0xbe, 0xef, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60};
-	va_builder_t hex = va_builder();
-	bool ok = va_append_hex(&hex, bytes, sizeof(bytes));
+	va_str_builder_t hex = va_str_builder();
+	bool ok = va_str_append_hex(&hex, bytes, sizeof(bytes));
 	assert_true(builder_sane(&hex));
 	if (ok)
 	{
-		va_builder_t back = va_builder();
-		ok = va_append_hex_decoded(&back, va_view(&hex));
+		va_str_builder_t back = va_str_builder();
+		ok = va_str_append_hex_decoded(&back, va_str_view(&hex));
 		assert_true(builder_sane(&back));
 		if (ok)
 		{
 			assert_int_equal(back.len, sizeof(bytes));
 			assert_memory_equal(back.data, bytes, sizeof(bytes));
 		}
-		va_builder_free(&back);
+		va_str_builder_free(&back);
 	}
-	va_builder_free(&hex);
+	va_str_builder_free(&hex);
 	return ok;
 }
 
 static bool
 op_json_escaped(void)
 {
-	va_builder_t b = va_builder();
-	bool ok =
-		va_append_json_escaped(&b, VA_LIT("quote \" slash \\ tab \t newline \n bell \x07 and a long tail........"));
+	va_str_builder_t b = va_str_builder();
+	bool ok = va_str_append_json_escaped(
+		&b, VA_STR_LIT("quote \" slash \\ tab \t newline \n bell \x07 and a long tail........"));
 	assert_true(builder_sane(&b));
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
 static bool
 op_unescaped(void)
 {
-	va_builder_t b = va_builder();
-	bool ok = va_append_unescaped(&b, VA_LIT("line one\\nline two\\t\\x41\\\"quoted\\\" and some more text to grow"));
+	va_str_builder_t b = va_str_builder();
+	bool ok =
+		va_str_append_unescaped(&b, VA_STR_LIT("line one\\nline two\\t\\x41\\\"quoted\\\" and some more text to grow"));
 	assert_true(builder_sane(&b));
-	va_builder_free(&b);
+	va_str_builder_free(&b);
 	return ok;
 }
 
@@ -309,34 +311,35 @@ op_unescaped(void)
 static bool
 op_arena_builder(void)
 {
-	arena_t *a = arena_create(256);
+	va_arena_t *a = va_arena_create(256);
 	if (!a)
 	{
 		return false;
 	}
-	va_builder_t b = va_builder_arena(a, 8);
+	va_str_builder_t b = va_str_builder_arena(a, 8);
 	bool ok = true;
 	for (int i = 0; i < 20 && ok; i++)
 	{
-		ok = va_append_cstr(&b, "0123456789");
+		ok = va_str_append_cstr(&b, "0123456789");
 		assert_true(builder_sane(&b));
 	}
-	arena_destroy(&a);
+	va_arena_destroy(&a);
 	return ok;
 }
 
 static bool
 op_arena_builder_replace_all(void)
 {
-	arena_t *a = arena_create(4096);
+	va_arena_t *a = va_arena_create(4096);
 	if (!a)
 	{
 		return false;
 	}
-	va_builder_t b = va_builder_arena(a, 8);
-	bool ok = va_append(&b, VA_LIT("a,b,c,d,e,f,g,h")) && va_replace_all(&b, VA_LIT(","), VA_LIT(" - "));
+	va_str_builder_t b = va_str_builder_arena(a, 8);
+	bool ok =
+		va_str_append(&b, VA_STR_LIT("a,b,c,d,e,f,g,h")) && va_str_replace_all(&b, VA_STR_LIT(","), VA_STR_LIT(" - "));
 	assert_true(builder_sane(&b));
-	arena_destroy(&a);
+	va_arena_destroy(&a);
 	return ok;
 }
 
@@ -370,48 +373,48 @@ static void
 test_arena_builder_full_arena(void **state)
 {
 	(void)state;
-	arena_t *a = arena_create(64);
+	va_arena_t *a = va_arena_create(64);
 	assert_non_null(a);
-	va_builder_t b = va_builder_arena(a, 8);
-	assert_false(va_append_repeat(&b, 'x', 500));
+	va_str_builder_t b = va_str_builder_arena(a, 8);
+	assert_false(va_str_append_repeat(&b, 'x', 500));
 	assert_true(builder_sane(&b));
-	(void)va_append_cstr(&b, "ok"); /* usable or cleanly refusing, never corrupt */
+	(void)va_str_append_cstr(&b, "ok"); /* usable or cleanly refusing, never corrupt */
 	assert_true(builder_sane(&b));
-	arena_destroy(&a);
+	va_arena_destroy(&a);
 }
 
 static void
 test_arena_builder_full_arena_replace_all(void **state)
 {
 	(void)state;
-	arena_t *a = arena_create(96);
+	va_arena_t *a = va_arena_create(96);
 	assert_non_null(a);
-	va_builder_t b = va_builder_arena(a, 8);
-	assert_true(va_append(&b, VA_LIT("a,b,c,d,e,f,g,h,i,j")));
-	assert_false(va_replace_all(&b, VA_LIT(","), VA_LIT("..........")));
+	va_str_builder_t b = va_str_builder_arena(a, 8);
+	assert_true(va_str_append(&b, VA_STR_LIT("a,b,c,d,e,f,g,h,i,j")));
+	assert_false(va_str_replace_all(&b, VA_STR_LIT(","), VA_STR_LIT("..........")));
 	assert_true(builder_sane(&b));
-	assert_true(va_eq(va_view(&b), VA_LIT("a,b,c,d,e,f,g,h,i,j")));
-	arena_destroy(&a);
+	assert_true(va_str_eq(va_str_view(&b), VA_STR_LIT("a,b,c,d,e,f,g,h,i,j")));
+	va_arena_destroy(&a);
 }
 
 static void
 test_huge_requests_fail_cleanly(void **state)
 {
 	(void)state;
-	assert_null(arena_create(OOM_HUGE + 1));
+	assert_null(va_arena_create(OOM_HUGE + 1));
 
-	va_builder_t b = va_builder();
-	assert_false(va_reserve(&b, SIZE_MAX / 2 + 10)); /* the doubling loop caps at the needed size */
+	va_str_builder_t b = va_str_builder();
+	assert_false(va_str_reserve(&b, SIZE_MAX / 2 + 10)); /* the doubling loop caps at the needed size */
 	assert_true(builder_sane(&b));
-	assert_false(va_reserve(&b, OOM_HUGE + 1));
+	assert_false(va_str_reserve(&b, OOM_HUGE + 1));
 	assert_true(builder_sane(&b));
-	assert_true(va_append_cstr(&b, "still works"));
-	va_builder_free(&b);
+	assert_true(va_str_append_cstr(&b, "still works"));
+	va_str_builder_free(&b);
 
-	assert_false(va_append_repeat(&b, 'x', OOM_HUGE + 1));
+	assert_false(va_str_append_repeat(&b, 'x', OOM_HUGE + 1));
 	/* len * 2 overflows size_t: rejected before the data is touched. */
-	assert_false(va_append_hex(&b, "ab", SIZE_MAX / 2 + 1));
-	assert_null(va_dup((va_str_t){"x", OOM_HUGE + 1}));
+	assert_false(va_str_append_hex(&b, "ab", SIZE_MAX / 2 + 1));
+	assert_null(va_str_dup((va_str_t){"x", OOM_HUGE + 1}));
 }
 
 int

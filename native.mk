@@ -35,7 +35,7 @@ fl_gcc-asan   := $(SAN)
 fl_clang-asan := $(SAN)
 
 LIB_TESTS  := test_va_arena test_va_oom test_va_string test_va_string_core test_va_string_arena
-EXAMPLES   := arena_basic arena_aligned arena_lifetimes string_views string_builder string_arena
+EXAMPLES   := $(basename $(notdir $(wildcard examples/*.c)))
 
 HEADERS := $(wildcard include/*.h)
 
@@ -48,11 +48,11 @@ build/$(1)/test_va_arena: tests/test_va_arena.c $(HEADERS)
 # test_va_oom builds both libraries itself, against a failing allocator.
 build/$(1)/test_va_oom: tests/test_va_oom.c $(HEADERS)
 	@mkdir -p $$(@D)
-	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STRING_ARENA $$< -o $$@ -lcmocka -lm
+	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STR_ARENA $$< -o $$@ -lcmocka -lm
 
 build/$(1)/test_va_string build/$(1)/test_va_string_core build/$(1)/test_va_string_arena: build/$(1)/%: tests/%.c tests/impl.c $(HEADERS)
 	@mkdir -p $$(@D)
-	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STRING_ARENA tests/impl.c $$< -o $$@ -lcmocka -lm
+	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STR_ARENA tests/impl.c $$< -o $$@ -lcmocka -lm
 
 build/$(1)/check_commits: $(CK)/src/main.c $$(CK_LIB) $$(wildcard $(CK)/include/*.h) $(HEADERS)
 	@mkdir -p $$(@D)
@@ -105,9 +105,9 @@ $(RUN_EXAMPLES): run-example-%: build/examples/%
 	@echo "== example: $*"; build/examples/$* >/dev/null
 
 ## fuzz-build@Test: build the libFuzzer harnesses (clang) into build/fuzz/
-FUZZ         := fuzz_parse fuzz_decode fuzz_split fuzz_arena
+FUZZ         := $(basename $(notdir $(wildcard tests/fuzz/fuzz_*.c)))
 FUZZ_TIME    ?= 60
-FUZZ_FLAGS   := -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -DVA_STRING_ARENA -Itests/fuzz
+FUZZ_FLAGS   := -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -DVA_STR_ARENA -Itests/fuzz
 
 .PHONY: fuzz-build
 fuzz-build: $(addprefix build/fuzz/,$(FUZZ))
@@ -172,11 +172,11 @@ build/cov/test_va_arena: tests/test_va_arena.c $(HEADERS)
 
 build/cov/test_va_oom: tests/test_va_oom.c $(HEADERS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) --coverage -DVA_STRING_ARENA $< -o $@ -lcmocka -lm
+	gcc $(CFLAGS) --coverage -DVA_STR_ARENA $< -o $@ -lcmocka -lm
 
 build/cov/test_va_string build/cov/test_va_string_core build/cov/test_va_string_arena: build/cov/%: tests/%.c tests/impl.c $(HEADERS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) --coverage -DVA_STRING_ARENA tests/impl.c $< -o $@ -lcmocka -lm
+	gcc $(CFLAGS) --coverage -DVA_STR_ARENA tests/impl.c $< -o $@ -lcmocka -lm
 
 build/cov/%.ran: build/cov/%
 	@cd build/cov && ./$* >/dev/null && touch $*.ran
@@ -283,20 +283,25 @@ ANALYZE_TARGETS   := $(addprefix analyze-gcc-,$(ANALYZE_GCC_TESTS) $(EXAMPLE_SRC
 .PHONY: analyze $(ANALYZE_TARGETS)
 analyze: $(ANALYZE_TARGETS)
 
-# The tests build the string library with VA_STRING_ARENA; the examples choose for themselves.
+# The tests build the string library with VA_STR_ARENA; the examples choose for themselves.
 $(addprefix analyze-gcc-,$(ANALYZE_GCC_TESTS)): analyze-gcc-%:
 	@echo "analyze: gcc -fanalyzer $*"
-	@gcc $(CFLAGS) -DVA_STRING_ARENA -fanalyzer -c -o /dev/null $*
+	@gcc $(CFLAGS) -DVA_STR_ARENA -fanalyzer -c -o /dev/null $*
 $(addprefix analyze-gcc-,$(EXAMPLE_SRCS)): analyze-gcc-%:
 	@echo "analyze: gcc -fanalyzer $*"
 	@gcc $(CFLAGS) -fanalyzer -c -o /dev/null $*
 
 $(addprefix analyze-tidy-,$(TIDY_TESTS)): analyze-tidy-%:
 	@echo "analyze: clang-tidy $*"
-	@clang-tidy --quiet $* -- $(CFLAGS) -DVA_STRING_ARENA
+	@clang-tidy --quiet $* -- $(CFLAGS) -DVA_STR_ARENA
 $(addprefix analyze-tidy-,$(EXAMPLE_SRCS)): analyze-tidy-%:
 	@echo "analyze: clang-tidy $*"
 	@clang-tidy --quiet $* -- $(CFLAGS)
+
+## names@Quality: check the va_<mod>_ naming rules of docs/CONVENTIONS.md on every header
+.PHONY: names
+names:
+	tools/check-names.sh gcc
 
 ## lint@Quality: run the prek (pre-commit) hooks on every file
 .PHONY: lint
@@ -318,6 +323,7 @@ commit-check: build/gcc/check_commits
 .PHONY: check
 check:
 	$(MAKE) --no-print-directory format-check
+	$(MAKE) --no-print-directory names
 	$(MAKE) --no-print-directory test
 	$(MAKE) --no-print-directory asan
 	$(MAKE) --no-print-directory valgrind

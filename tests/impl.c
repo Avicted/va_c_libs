@@ -5,9 +5,9 @@
 // https://mozilla.org/MPL/2.0/.
 
 /* The one translation unit that instantiates both libraries for the cmocka tests.
- * VA_STRING_ARENA comes from the Makefile, so va_string.h's arena-backed builder is built. */
+ * VA_STR_ARENA comes from the Makefile, so va_string.h's arena-backed builder is built. */
 #define VA_ARENA_IMPLEMENTATION
 #include "va_arena.h"
 
-#define VA_STRING_IMPLEMENTATION
+#define VA_STR_IMPLEMENTATION
 #include "va_string.h"

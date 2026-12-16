@@ -106,7 +106,7 @@ shell: dev-image
 	docker run --rm --init -it --user $(shell id -u):$(shell id -g) -e HOME=$(WORKSPACE)/build/home \
 		-v $(CURDIR):$(WORKSPACE) -v $(CURDIR)/build-docker:$(WORKSPACE)/build $(DEV_IMAGE) bash
 
-DEV_GOALS := build examples test asan valgrind cov fuzz fuzz-build test-stds format format-check analyze lint commit-check check
+DEV_GOALS := names build examples test asan valgrind cov fuzz fuzz-build test-stds format format-check analyze lint commit-check check
 .PHONY: $(DEV_GOALS)
 $(DEV_GOALS): dev-image
 	$(DEV_MAKE) $@

@@ -6,5 +6,5 @@
 
 /* The single translation unit that carries va_string.h's implementation; every
  * other file includes the header for the declarations alone. */
-#define VA_STRING_IMPLEMENTATION
+#define VA_STR_IMPLEMENTATION
 #include "va_string.h"

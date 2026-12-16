@@ -12,7 +12,7 @@
 #define VA_ARENA_IMPLEMENTATION
 #include "va_arena.h"
 
-#define VA_STRING_IMPLEMENTATION
+#define VA_STR_IMPLEMENTATION
 #include "va_string.h"
 
 #include <stdint.h>

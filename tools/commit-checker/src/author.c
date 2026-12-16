@@ -17,5 +17,5 @@ author_matches(const regex_t *re, const char *value)
 int
 signature_is_good(const char *status)
 {
-	return va_eq(va_str(status), VA_LIT("G"));
+	return va_str_eq(va_str_from(status), VA_STR_LIT("G"));
 }

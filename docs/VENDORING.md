@@ -14,7 +14,7 @@ formatter and linters.
 The headers are MPL-2.0: using them unmodified is fine in any project, proprietary included. If
 you distribute a modified copy, the modified header must be published under MPL-2.0 as well.
 
-`va_string.h` can store builders in a `va_arena.h` arena: define `VA_STRING_ARENA` for every
+`va_string.h` can store builders in a `va_arena.h` arena: define `VA_STR_ARENA` for every
 translation unit that includes it, and link the `va_arena.h` implementation. Its allocator can be
-replaced with `VA_STRING_MALLOC`/`VA_STRING_REALLOC`/`VA_STRING_FREE` (all three or none), which is
+replaced with `VA_STR_MALLOC`/`VA_STR_REALLOC`/`VA_STR_FREE` (all three or none), which is
 how SDL-based projects use `SDL_malloc` without editing the header.

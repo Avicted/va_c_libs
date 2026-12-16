@@ -29,7 +29,7 @@ is_valid_type(va_str_t type)
 {
 	for (int i = 0; TYPES[i] != NULL; i++)
 	{
-		if (va_eq(type, va_str(TYPES[i])))
+		if (va_str_eq(type, va_str_from(TYPES[i])))
 		{
 			return 1;
 		}
@@ -40,11 +40,11 @@ is_valid_type(va_str_t type)
 int
 is_conventional(const char *msg)
 {
-	va_str_t s = va_str(msg);
+	va_str_t s = va_str_from(msg);
 
 	for (int i = 0; PASSTHROUGH[i] != NULL; i++)
 	{
-		if (va_starts_with(s, va_str(PASSTHROUGH[i])))
+		if (va_str_starts_with(s, va_str_from(PASSTHROUGH[i])))
 		{
 			return 1;
 		}
@@ -56,30 +56,30 @@ is_conventional(const char *msg)
 		idx++;
 	}
 
-	if (idx == 0 || !is_valid_type(va_slice(s, 0, idx)))
+	if (idx == 0 || !is_valid_type(va_str_slice(s, 0, idx)))
 	{
 		return 0;
 	}
 
-	va_str_t rest = va_slice(s, idx, s.len);
+	va_str_t rest = va_str_slice(s, idx, s.len);
 
-	if (va_starts_with(rest, VA_LIT("(")))
+	if (va_str_starts_with(rest, VA_STR_LIT("(")))
 	{
-		long close = va_index_of_char(rest, ')');
+		long close = va_str_index_of_char(rest, ')');
 		if (close < 0 || close == 1) /* unterminated, or an empty scope */
 		{
 			return 0;
 		}
-		rest = va_slice(rest, (size_t)close + 1, rest.len);
+		rest = va_str_slice(rest, (size_t)close + 1, rest.len);
 	}
 
-	rest = va_strip_prefix(rest, VA_LIT("!"));
+	rest = va_str_strip_prefix(rest, VA_STR_LIT("!"));
 
-	if (!va_starts_with(rest, VA_LIT(": ")))
+	if (!va_str_starts_with(rest, VA_STR_LIT(": ")))
 	{
 		return 0;
 	}
-	rest = va_slice(rest, 2, rest.len);
+	rest = va_str_slice(rest, 2, rest.len);
 
 	return rest.len > 0 && rest.data[0] != '\n';
 }

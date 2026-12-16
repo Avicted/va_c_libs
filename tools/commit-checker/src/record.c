@@ -44,7 +44,7 @@ parse_plain_record(char *line, struct commit *c)
 {
 	/* git emits a trailing space even for an empty subject, so a line without
 	 * one is unparseable rather than merely empty. */
-	long space = va_index_of_char(va_str(line), ' ');
+	long space = va_str_index_of_char(va_str_from(line), ' ');
 	if (space < 0)
 	{
 		return 0;
@@ -60,19 +60,19 @@ int
 parse_author_record(char *line, struct commit *c)
 {
 	size_t tabs[AUTHOR_FIELDS - 1];
-	va_str_t rest = va_str(line);
+	va_str_t rest = va_str_from(line);
 	size_t base = 0;
 
 	for (int i = 0; i < AUTHOR_FIELDS - 1; i++)
 	{
-		long at = va_index_of_char(rest, '\t');
+		long at = va_str_index_of_char(rest, '\t');
 		if (at < 0)
 		{
 			return 0;
 		}
 		tabs[i] = base + (size_t)at;
 		base = tabs[i] + 1;
-		rest = va_slice(rest, (size_t)at + 1, rest.len);
+		rest = va_str_slice(rest, (size_t)at + 1, rest.len);
 	}
 
 	/* Only split once every separator is known to be there, so a short record

@@ -17,35 +17,35 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	double d = 0;
 	bool b = false;
 
-	bool is_long = va_parse_int(s, &l);
+	bool is_long = va_str_parse_int(s, &l);
 	if (is_long)
 	{
-		va_builder_t text = va_builder();
+		va_str_builder_t text = va_str_builder();
 		long again = 0;
-		CHECK(va_appendf(&text, "%ld", l));
-		CHECK(va_parse_int(va_view(&text), &again) && again == l);
-		va_builder_free(&text);
+		CHECK(va_str_appendf(&text, "%ld", l));
+		CHECK(va_str_parse_int(va_str_view(&text), &again) && again == l);
+		va_str_builder_free(&text);
 	}
-	if (va_parse_i32(s, &i32))
+	if (va_str_parse_i32(s, &i32))
 	{
 		CHECK(is_long && l == i32);
 	}
 
 	int base = size ? data[0] % 40 : 0; /* 0 (C prefixes), 2..36, and invalid bases */
-	if (va_parse_long(s, base, &l))
+	if (va_str_parse_long(s, base, &l))
 	{
 		CHECK(base == 0 || (base >= 2 && base <= 36));
 	}
 
-	(void)va_parse_float(s, &f);
-	if (va_parse_double(s, &d) && d - d == 0) /* finite: it prints with %.17g and parses back unchanged */
+	(void)va_str_parse_float(s, &f);
+	if (va_str_parse_double(s, &d) && d - d == 0) /* finite: it prints with %.17g and parses back unchanged */
 	{
-		va_builder_t text = va_builder();
+		va_str_builder_t text = va_str_builder();
 		double again = 0;
-		CHECK(va_appendf(&text, "%.17g", d));
-		CHECK(va_parse_double(va_view(&text), &again) && again == d);
-		va_builder_free(&text);
+		CHECK(va_str_appendf(&text, "%.17g", d));
+		CHECK(va_str_parse_double(va_str_view(&text), &again) && again == d);
+		va_str_builder_free(&text);
 	}
-	(void)va_parse_bool(s, &b);
+	(void)va_str_parse_bool(s, &b);
 	return 0;
 }

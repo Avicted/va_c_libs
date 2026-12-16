@@ -20,40 +20,40 @@ main(void)
 {
 	printf("va_c_arena - Arena Memory Management Example\n\n");
 
-	arena_t *arena = arena_create(ARENA_SIZE);
+	va_arena_t *arena = va_arena_create(ARENA_SIZE);
 	if (!arena)
 	{
 		fprintf(stderr, "Failed to create arena\n");
 		return 1;
 	}
 
-	void *ptr1 = arena_alloc(arena, (ARENA_SIZE / 2));
+	void *ptr1 = va_arena_alloc(arena, (ARENA_SIZE / 2));
 	if (!ptr1)
 	{
 		fprintf(stderr, "Failed to allocate memory from arena\n");
-		arena_destroy(&arena);
+		va_arena_destroy(&arena);
 		return 1;
 	}
 
 	snprintf((char *)ptr1, 256, "Hello from arena memory!");
 	printf("%s\n", (char *)ptr1);
 
-	void *ptr2 = arena_alloc(arena, (ARENA_SIZE / 2));
+	void *ptr2 = va_arena_alloc(arena, (ARENA_SIZE / 2));
 	if (!ptr2)
 	{
 		fprintf(stderr, "Failed to allocate memory from arena\n");
-		arena_destroy(&arena);
+		va_arena_destroy(&arena);
 		return 1;
 	}
 
 	printf("Arena created and memory allocated successfully.\n");
-	printf("Total arena size:\t\t%zu bytes\n", arena_total_size(arena));
-	printf("Memory used in arena:\t\t%zu bytes\n", arena_used_size(arena));
-	printf("Memory available in arena:\t%zu bytes\n", arena_total_size(arena) - arena_used_size(arena));
+	printf("Total arena size:\t\t%zu bytes\n", va_arena_total_size(arena));
+	printf("Memory used in arena:\t\t%zu bytes\n", va_arena_used_size(arena));
+	printf("Memory available in arena:\t%zu bytes\n", va_arena_total_size(arena) - va_arena_used_size(arena));
 
-	arena_destroy(&arena);
+	va_arena_destroy(&arena);
 
-	if (arena_used_size(arena) != 0)
+	if (va_arena_used_size(arena) != 0)
 	{
 		fprintf(stderr, "Arena was not destroyed properly, memory still used.\n");
 		return 1;

@@ -4,16 +4,18 @@ Single-header (stb-style) C libraries, maintained in one place:
 
 | Header | What it is | Needs |
 |--------|------------|-------|
-| [`include/va_arena.h`](include/va_arena.h) | Arena allocator: fixed or reserved (`mmap`/`VirtualAlloc`) arenas, temp scopes, in-place `arena_realloc`, ASan poisoning | C99 (C11 for the aligned helpers) |
-| [`include/va_string.h`](include/va_string.h) | String views (`va_str_t`), growable builders (`va_builder_t`), split/parse/search helpers, optional arena-backed builders | C99 |
+| [`include/va_arena.h`](include/va_arena.h) | Arena allocator: fixed or reserved (`mmap`/`VirtualAlloc`) arenas, temp scopes, in-place `va_arena_realloc`, ASan poisoning | C99 (C11 for the aligned helpers) |
+| [`include/va_string.h`](include/va_string.h) | String views (`va_str_t`), growable builders (`va_str_builder_t`), split/parse/search helpers, optional arena-backed builders | C99 |
 
 Use them by copying the header(s) into your project: see [docs/VENDORING.md](docs/VENDORING.md).
+Rules for writing a new library (naming, errors, memory, testing bar, roadmap):
+[docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 In exactly one translation unit per header:
 
 ```c
 #define VA_ARENA_IMPLEMENTATION
 #include "va_arena.h"
-#define VA_STRING_IMPLEMENTATION
+#define VA_STR_IMPLEMENTATION
 #include "va_string.h"
 ```
 
@@ -30,10 +32,30 @@ In exactly one translation unit per header:
 
 `make ports` runs all of them. The string library's cmocka tests run on the native targets only.
 
-Embedded recipe: define `VA_ARENA_NO_VM` (no `mmap`/`VirtualAlloc`; `arena_create_reserve` returns
+Embedded recipe: define `VA_ARENA_NO_VM` (no `mmap`/`VirtualAlloc`; `va_arena_create_reserve` returns
 `NULL`) and point `VA_ARENA_MALLOC`/`VA_ARENA_REALLOC`/`VA_ARENA_FREE` at your own pool, then use
-fixed arenas (`arena_create`). `tests/embedded_smoke.c` is a complete example. Float parsing does
+fixed arenas (`va_arena_create`). `tests/embedded_smoke.c` is a complete example. Float parsing does
 not depend on the C locale, so `"1.5"` parses the same on every machine.
+
+## Upgrading from 2.x
+
+3.0 gives every library one prefix, `va_<mod>_`, so nothing collides with `<stdarg.h>` or with
+other code (rules: [docs/CONVENTIONS.md](docs/CONVENTIONS.md)). Header versions are now also
+available as `VA_ARENA_VERSION` and `VA_STR_VERSION`.
+
+| 2.x | 3.0 |
+|-----|-----|
+| `arena_*`, `arena_t`, `arena_temp_t` | `va_arena_*`, `va_arena_t`, `va_arena_temp_t` |
+| `VA_PUSH_ARRAY`, `VA_PUSH_ARRAY_ZERO`, `VA_PUSH_STRUCT`, `VA_PUSH_STRUCT_ZERO` | `VA_ARENA_PUSH_*` |
+| `va_<fn>` string functions (`va_eq`, `va_trim`, `va_append`, `va_parse_int`, ...) | `va_str_<fn>` (`va_str_eq`, `va_str_trim`, `va_str_append`, `va_str_parse_int`, ...) |
+| `va_str(cstr)`, `va_strn(p, n)`, `va_view(b)` | `va_str_from`, `va_str_from_n`, `va_str_view` |
+| `va_builder_t`, `va_builder*()` | `va_str_builder_t`, `va_str_builder*()` |
+| `VA_LIT`, `VA_FMT` | `VA_STR_LIT`, `VA_STR_FMT` |
+| `VA_STRING_ARENA`, `VA_STRING_MALLOC`/`REALLOC`/`FREE` | `VA_STR_ARENA`, `VA_STR_MALLOC`/`REALLOC`/`FREE` |
+| `VA_STRING_IMPLEMENTATION` | `VA_STR_IMPLEMENTATION` (the old spelling still works) |
+
+The header file names are unchanged. `tools/migrate-3.0.sh FILE...` rewrites the identifiers in
+place; review the diff.
 
 ## Upgrading from 1.x
 
@@ -64,6 +86,7 @@ make asan        # the same under AddressSanitizer + UBSan (gcc and clang)
 make valgrind    # the plain binaries under valgrind, leaks fail
 make cov         # line coverage of include/, gated at COV_MIN (default 97)
 make fuzz        # libFuzzer (clang) on the parsers and the arena, FUZZ_TIME=60 seconds each; `make test` replays the seed corpora
+make names       # every header exports and defines only its own va_<mod>_ / VA_<MOD>_ names
 make test-stds   # both headers under c99, c11, c17, c23
 make ports       # 32-bit, C++, embedded (no VM), ARM Cortex-M and Windows (wine) builds, see Platforms
 make analyze     # gcc -fanalyzer + clang-tidy
@@ -114,6 +137,8 @@ tests/fuzz/         libFuzzer harnesses and their seed corpora (a crash found: c
 examples/           arena and string examples
 tools/commit-checker/  vendored conventional-commit checker
 tools/git-hooks/    git hook shims that run prek in docker
+tools/check-names.sh  enforces the naming conventions
+tools/migrate-3.0.sh  rewrites 2.x identifiers to the 3.0 names
 tools/changelog.sh  builds CHANGELOG.md from conventional commits + version tags
 docker/             dev image
 ```
