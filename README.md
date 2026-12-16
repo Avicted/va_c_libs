@@ -7,6 +7,7 @@ Single-header (stb-style) C libraries, maintained in one place:
 | [`include/va_arena.h`](include/va_arena.h) | Arena allocator: fixed or reserved (`mmap`/`VirtualAlloc`) arenas, temp scopes, in-place `va_arena_realloc`, ASan poisoning | C99 (C11 for the aligned helpers) |
 | [`include/va_string.h`](include/va_string.h) | String views (`va_str_t`), growable builders (`va_str_builder_t`), split/parse/search helpers, optional arena-backed builders | C99 |
 | [`include/va_hash.h`](include/va_hash.h) | FNV-1a (32/64-bit), a fast seeded 64-bit hash, an integer mixer and `va_hash_combine`; results are the same on every platform | C99 |
+| [`include/va_vec.h`](include/va_vec.h) | Typed growable array (`VA_VEC_T(type)`): push/pop/insert/remove/resize, overflow-checked, optional arena-backed storage | C99 |
 
 Use them by copying the header(s) into your project: see [docs/VENDORING.md](docs/VENDORING.md).
 Rules for writing a new library (naming, errors, memory, testing bar, roadmap):
@@ -20,6 +21,8 @@ In exactly one translation unit per header:
 #include "va_string.h"
 #define VA_HASH_IMPLEMENTATION
 #include "va_hash.h"
+#define VA_VEC_IMPLEMENTATION
+#include "va_vec.h"
 ```
 
 ## Platforms

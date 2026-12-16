@@ -18,6 +18,9 @@
 #define VA_HASH_IMPLEMENTATION
 #include "va_hash.h"
 
+#define VA_VEC_IMPLEMENTATION
+#include "va_vec.h"
+
 int
 main(void)
 {
@@ -36,6 +39,10 @@ main(void)
 	va_str_builder_free(&b);
 
 	ok = ok && va_hash_fnv1a32("a", 1) == 0xE40C292Cu && va_hash_bytes("a", 1, 0) == va_hash_bytes("a", 1, 0);
+
+	VA_VEC_T(int) vec = VA_VEC_INIT;
+	ok = ok && VA_VEC_PUSH(&vec, 1) && VA_VEC_PUSH(&vec, 2) && VA_VEC_POP(&vec) == 2 && vec.len == 1;
+	VA_VEC_DESTROY(&vec);
 
 	puts(ok ? "test_stds passed" : "test_stds FAILED");
 	return ok ? 0 : 1;

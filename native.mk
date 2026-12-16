@@ -36,7 +36,7 @@ fl_clang-asan := $(SAN)
 
 # Tests that need nothing but their own header: one pattern rule builds them, and they also run on
 # the ports (m32, mingw). A new library adds its tests/test_va_<mod>.c name here.
-STANDALONE_TESTS := test_va_arena test_va_hash
+STANDALONE_TESTS := test_va_arena test_va_hash test_va_vec
 LIB_TESTS  := $(STANDALONE_TESTS) test_va_oom test_va_string test_va_string_core test_va_string_arena
 EXAMPLES   := $(basename $(notdir $(wildcard examples/*.c)))
 

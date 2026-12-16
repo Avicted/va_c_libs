@@ -66,6 +66,13 @@ oom_realloc(void *p, size_t n)
 #define VA_STR_IMPLEMENTATION
 #include "va_string.h"
 
+#define VA_VEC_ARENA
+#define VA_VEC_MALLOC(sz)	  oom_malloc(sz)
+#define VA_VEC_REALLOC(p, sz) oom_realloc(p, sz)
+#define VA_VEC_FREE(p)		  free(p)
+#define VA_VEC_IMPLEMENTATION
+#include "va_vec.h"
+
 /* An operation runs a whole scenario and cleans up after itself. It returns true when everything
  * it did succeeded; a failed run must leave nothing for the caller to free. */
 typedef bool (*oom_op_t)(void);
@@ -343,6 +350,97 @@ op_arena_builder_replace_all(void)
 	return ok;
 }
 
+/* ---- vec ---- */
+
+typedef VA_VEC_T(int) int_vec_t;
+
+/* The vector invariants every failure must preserve: nothing lost, nothing half-grown. */
+static bool
+vec_sane(const int_vec_t *v, size_t expected_len)
+{
+	if (v->data == NULL)
+	{
+		return v->len == 0 && v->cap == 0 && expected_len == 0;
+	}
+	if (v->len != expected_len || v->len > v->cap)
+	{
+		return false;
+	}
+	for (size_t i = 0; i < v->len; i++)
+	{
+		if (v->data[i] != (int)i)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool
+op_vec_push(void)
+{
+	int_vec_t v = VA_VEC_INIT;
+	bool ok = true;
+	for (int i = 0; i < 40 && ok; i++)
+	{
+		ok = VA_VEC_PUSH(&v, i);
+		assert_true(vec_sane(&v, ok ? (size_t)i + 1 : (size_t)i));
+	}
+	VA_VEC_DESTROY(&v);
+	return ok;
+}
+
+static bool
+op_vec_reserve_resize(void)
+{
+	int_vec_t v = VA_VEC_INIT;
+	bool ok = VA_VEC_RESERVE(&v, 10);
+	if (ok)
+	{
+		ok = VA_VEC_RESIZE(&v, 30);
+	}
+	if (!ok)
+	{
+		assert_true(v.len <= v.cap);
+	}
+	VA_VEC_DESTROY(&v);
+	return ok;
+}
+
+static bool
+op_vec_insert(void)
+{
+	int_vec_t v = VA_VEC_INIT;
+	bool ok = true;
+	for (int i = 0; i < 20 && ok; i++)
+	{
+		ok = VA_VEC_INSERT(&v, v.len, i);
+		assert_true(vec_sane(&v, ok ? (size_t)i + 1 : (size_t)i));
+	}
+	VA_VEC_DESTROY(&v);
+	return ok;
+}
+
+static bool
+op_vec_arena(void)
+{
+	va_arena_t *a = va_arena_create(1024);
+	if (!a)
+	{
+		return false;
+	}
+	int_vec_t v = VA_VEC_INIT;
+	VA_VEC_USE_ARENA(&v, a);
+	bool ok = true;
+	for (int i = 0; i < 40 && ok; i++)
+	{
+		ok = VA_VEC_PUSH(&v, i);
+		assert_true(vec_sane(&v, ok ? (size_t)i + 1 : (size_t)i));
+	}
+	va_arena_destroy(&a);
+	return ok;
+}
+
 #define SWEEP_TEST(name)                                                                                               \
 	static void test_oom_##name(void **state)                                                                          \
 	{                                                                                                                  \
@@ -366,6 +464,10 @@ SWEEP_TEST(json_escaped)
 SWEEP_TEST(unescaped)
 SWEEP_TEST(arena_builder)
 SWEEP_TEST(arena_builder_replace_all)
+SWEEP_TEST(vec_push)
+SWEEP_TEST(vec_reserve_resize)
+SWEEP_TEST(vec_insert)
+SWEEP_TEST(vec_arena)
 
 /* ---- a full arena is the other way an arena-backed builder fails: no allocator involved ---- */
 
@@ -437,6 +539,10 @@ main(void)
 		cmocka_unit_test(test_oom_unescaped),
 		cmocka_unit_test(test_oom_arena_builder),
 		cmocka_unit_test(test_oom_arena_builder_replace_all),
+		cmocka_unit_test(test_oom_vec_push),
+		cmocka_unit_test(test_oom_vec_reserve_resize),
+		cmocka_unit_test(test_oom_vec_insert),
+		cmocka_unit_test(test_oom_vec_arena),
 		cmocka_unit_test(test_huge_requests_fail_cleanly),
 		cmocka_unit_test(test_arena_builder_full_arena),
 		cmocka_unit_test(test_arena_builder_full_arena_replace_all),
