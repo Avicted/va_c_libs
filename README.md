@@ -9,6 +9,7 @@ Single-header (stb-style) C libraries, maintained in one place:
 | [`include/va_hash.h`](include/va_hash.h) | FNV-1a (32/64-bit), a fast seeded 64-bit hash, an integer mixer and `va_hash_combine`; results are the same on every platform | C99 |
 | [`include/va_vec.h`](include/va_vec.h) | Typed growable array (`VA_VEC_T(type)`): push/pop/insert/remove/resize, overflow-checked, optional arena-backed storage | C99 |
 | [`include/va_map.h`](include/va_map.h) | Hash map with fixed-size keys and values (open addressing, backward-shift delete, no tombstones), custom hash/eq, optional arena storage | C99 |
+| [`include/va_bits.h`](include/va_bits.h) | Bit ops (popcount, clz/ctz, rotate, pow2, log2), byte swaps and endian-independent load/store, bit fields, and a growable bitset with optional arena storage | C99 |
 
 Use them by copying the header(s) into your project: see [docs/VENDORING.md](docs/VENDORING.md).
 Rules for writing a new library (naming, errors, memory, testing bar, roadmap):
@@ -26,6 +27,8 @@ In exactly one translation unit per header:
 #include "va_vec.h"
 #define VA_MAP_IMPLEMENTATION
 #include "va_map.h"
+#define VA_BITS_IMPLEMENTATION
+#include "va_bits.h"
 ```
 
 ## Platforms

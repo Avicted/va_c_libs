@@ -99,5 +99,6 @@ Planned, in waves (a wave's libraries are built in the order listed):
 
 Later: `va_b64`, `va_json`, `va_ini`, `va_thread` (threads, mutex, atomics shim).
 
-`va_bits` is not a standalone library: small bit helpers are copied into each library (section 6).
-Add it only if popcount/bswap/clz are wanted as public API.
+`va_bits` is the public bit/byte API (popcount, clz/ctz, rotate, bswap, endian load/store, a
+bitset). The other libraries still keep their own small private copies (section 6) rather than
+depend on it.

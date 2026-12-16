@@ -36,7 +36,7 @@ fl_clang-asan := $(SAN)
 
 # Tests that need nothing but their own header: one pattern rule builds them, and they also run on
 # the ports (m32, mingw). A new library adds its tests/test_va_<mod>.c name here.
-STANDALONE_TESTS := test_va_arena test_va_hash test_va_vec test_va_map
+STANDALONE_TESTS := test_va_arena test_va_hash test_va_vec test_va_map test_va_bits test_va_bits_portable
 LIB_TESTS  := $(STANDALONE_TESTS) test_va_oom test_va_string test_va_string_core test_va_string_arena
 EXAMPLES   := $(basename $(notdir $(wildcard examples/*.c)))
 
@@ -47,6 +47,8 @@ define VARIANT_RULES
 $(addprefix build/$(1)/,$(STANDALONE_TESTS)): build/$(1)/%: tests/%.c $(HEADERS)
 	@mkdir -p $$(@D)
 	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) $$< -o $$@ -lm
+
+build/$(1)/test_va_bits build/$(1)/test_va_bits_portable: tests/test_va_bits.h
 
 # test_va_oom builds both libraries itself, against a failing allocator.
 build/$(1)/test_va_oom: tests/test_va_oom.c $(HEADERS)
@@ -173,6 +175,8 @@ $(addprefix build/cov/,$(STANDALONE_TESTS)): build/cov/%: tests/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	gcc $(CFLAGS) --coverage $< -o $@ -lm
 
+build/cov/test_va_bits build/cov/test_va_bits_portable: tests/test_va_bits.h
+
 build/cov/test_va_oom: tests/test_va_oom.c $(HEADERS)
 	@mkdir -p $(@D)
 	gcc $(CFLAGS) --coverage -DVA_STR_ARENA $< -o $@ -lcmocka -lm
@@ -264,7 +268,7 @@ test-mingw:
 
 # ---- quality -------------------------------------------------------------------------------
 
-FIRST_PARTY := include/*.h tests/*.c tests/*.cpp tests/fuzz/*.c tests/fuzz/*.h examples/*.c
+FIRST_PARTY := include/*.h tests/*.h tests/*.c tests/*.cpp tests/fuzz/*.c tests/fuzz/*.h examples/*.c
 
 ## format@Quality: clang-format every first-party C source in place (the vendored checker is excluded)
 .PHONY: format

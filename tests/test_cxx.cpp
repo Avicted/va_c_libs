@@ -18,6 +18,9 @@
 #define VA_HASH_IMPLEMENTATION
 #include "va_hash.h"
 
+#define VA_BITS_IMPLEMENTATION
+#include "va_bits.h"
+
 #define VA_VEC_IMPLEMENTATION
 #include "va_vec.h"
 
@@ -55,6 +58,15 @@ main()
 	int *got = (int *)va_map_get(&map, &key);
 	ok = ok && got != nullptr && *got == 16 && map.len == 1;
 	va_map_free(&map);
+
+	va_bits_set_t bits;
+	va_bits_set_init(&bits);
+	ok = ok && va_bits_set_resize(&bits, 100);
+	va_bits_set_put(&bits, 70);
+	size_t first = 0;
+	ok = ok && va_bits_set_next(&bits, 0, &first) && first == 70 && va_bits_popcount32(0xF0u) == 4 &&
+		 va_bits_bswap32(0x01020304u) == 0x04030201u && va_bits_next_pow2_32(5) == 8;
+	va_bits_set_free(&bits);
 
 	std::puts(ok ? "test_cxx passed" : "test_cxx FAILED");
 	return ok ? 0 : 1;

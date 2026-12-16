@@ -72,6 +72,13 @@ oom_realloc(void *p, size_t n)
 #define VA_MAP_IMPLEMENTATION
 #include "va_map.h"
 
+#define VA_BITS_ARENA
+#define VA_BITS_MALLOC(sz)	   oom_malloc(sz)
+#define VA_BITS_REALLOC(p, sz) oom_realloc(p, sz)
+#define VA_BITS_FREE(p)		   free(p)
+#define VA_BITS_IMPLEMENTATION
+#include "va_bits.h"
+
 #define VA_VEC_ARENA
 #define VA_VEC_MALLOC(sz)	  oom_malloc(sz)
 #define VA_VEC_REALLOC(p, sz) oom_realloc(p, sz)
@@ -427,6 +434,48 @@ op_map_arena(void)
 	return ok;
 }
 
+/* ---- bits ---- */
+
+static bool
+op_bits_resize(void)
+{
+	va_bits_set_t s;
+	va_bits_set_init(&s);
+	size_t expect = 0;
+	bool ok = true;
+	for (size_t n = 100; n <= 1000 && ok; n += 300)
+	{
+		ok = va_bits_set_resize(&s, n);
+		/* a failure leaves the set as it was: same size, the marked bit still there */
+		if (ok)
+		{
+			expect = n;
+			va_bits_set_put(&s, 7);
+		}
+		assert_true(s.nbits == expect);
+		assert_true(va_bits_set_count(&s) == (expect > 0 ? 1u : 0u));
+	}
+	va_bits_set_free(&s);
+	return ok;
+}
+
+static bool
+op_bits_arena(void)
+{
+	va_arena_t *a = va_arena_create(64 * 1024);
+	if (!a)
+	{
+		return false;
+	}
+	va_bits_set_t s;
+	va_bits_set_init(&s);
+	va_bits_set_use_arena(&s, a);
+	bool ok = va_bits_set_resize(&s, 100) && va_bits_set_resize(&s, 5000);
+	assert_true(va_bits_set_count(&s) == 0);
+	va_arena_destroy(&a);
+	return ok;
+}
+
 /* ---- vec ---- */
 
 typedef VA_VEC_T(int) int_vec_t;
@@ -548,6 +597,8 @@ SWEEP_TEST(vec_push)
 SWEEP_TEST(vec_reserve_resize)
 SWEEP_TEST(vec_insert)
 SWEEP_TEST(vec_arena)
+SWEEP_TEST(bits_resize)
+SWEEP_TEST(bits_arena)
 
 /* ---- a full arena is the other way an arena-backed builder fails: no allocator involved ---- */
 
@@ -597,6 +648,13 @@ test_huge_requests_fail_cleanly(void **state)
 	/* len * 2 overflows size_t: rejected before the data is touched. */
 	assert_false(va_str_append_hex(&b, "ab", SIZE_MAX / 2 + 1));
 	assert_null(va_str_dup((va_str_t){"x", OOM_HUGE + 1}));
+
+	va_bits_set_t bits;
+	va_bits_set_init(&bits);
+	assert_true(va_bits_set_resize(&bits, 64));
+	assert_false(va_bits_set_resize(&bits, (size_t)1 << 40)); /* far more than the allocator will give */
+	assert_true(bits.nbits == 64 && va_bits_set_count(&bits) == 0);
+	va_bits_set_free(&bits);
 }
 
 int
@@ -626,6 +684,8 @@ main(void)
 		cmocka_unit_test(test_oom_vec_reserve_resize),
 		cmocka_unit_test(test_oom_vec_insert),
 		cmocka_unit_test(test_oom_vec_arena),
+		cmocka_unit_test(test_oom_bits_resize),
+		cmocka_unit_test(test_oom_bits_arena),
 		cmocka_unit_test(test_huge_requests_fail_cleanly),
 		cmocka_unit_test(test_arena_builder_full_arena),
 		cmocka_unit_test(test_arena_builder_full_arena_replace_all),
