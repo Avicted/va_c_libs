@@ -1,6 +1,6 @@
 # Using the libraries in another project
 
-Copy `include/va_arena.h` and/or `include/va_string.h` into the project (e.g. `third_party/va/`)
+Copy the headers you need (`include/va_arena.h`, `include/va_string.h`, `include/va_hash.h`) into the project (e.g. `third_party/va/`)
 and stamp the version next to them so the copy can be traced back:
 
 ```sh

@@ -15,6 +15,9 @@
 #define VA_STR_IMPLEMENTATION
 #include "va_string.h"
 
+#define VA_HASH_IMPLEMENTATION
+#include "va_hash.h"
+
 int
 main()
 {
@@ -31,6 +34,8 @@ main()
 	ok = ok && va_str_append(&b, VA_STR_LIT("  va_string  ")) &&
 		 va_str_eq(va_str_trim(va_str_view(&b)), VA_STR_LIT("va_string"));
 	va_str_builder_free(&b);
+
+	ok = ok && va_hash_fnv1a32("a", 1) == 0xE40C292Cu && va_hash_bytes("a", 1, 0) == va_hash_bytes("a", 1, 0);
 
 	std::puts(ok ? "test_cxx passed" : "test_cxx FAILED");
 	return ok ? 0 : 1;

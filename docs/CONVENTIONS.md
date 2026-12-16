@@ -86,8 +86,18 @@ A library is not merged until it has:
 
 ## Roadmap
 
-Planned, in order: `va_bits`, `va_hash`, `va_vec`, `va_map`, `va_utf8`, `va_b64`, `va_time`,
-`va_fs`, `va_log`, `va_proc`, `va_test`.
+Planned, in waves (a wave's libraries are built in the order listed):
 
-Candidates: `va_pool` (fixed-block allocator), `va_ring` (SPSC ring buffer), `va_rand` (PCG,
-xoshiro), `va_args` (CLI flags), `va_json`, `va_ini`, `va_thread` (threads, mutex, atomics shim).
+1. Containers: `va_hash`, `va_vec`, `va_map`.
+2. Infrastructure: `va_test` (dependency-free test harness that replaces cmocka, so the string
+   tests also run on m32, mingw, embedded and ARM).
+3. Text: `va_utf8`, `va_args` (CLI flags; replaces the hand-rolled `tools/commit-checker`
+   options code).
+4. Engine and embedded: `va_pool` (fixed-block allocator), `va_ring` (SPSC ring buffer),
+   `va_rand` (PCG, xoshiro).
+5. OS layer: `va_time`, `va_fs`, `va_proc`, `va_log` (POSIX and Win32, with `VA_<MOD>_NO_OS`).
+
+Later: `va_b64`, `va_json`, `va_ini`, `va_thread` (threads, mutex, atomics shim).
+
+`va_bits` is not a standalone library: small bit helpers are copied into each library (section 6).
+Add it only if popcount/bswap/clz are wanted as public API.

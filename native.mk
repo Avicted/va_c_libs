@@ -34,14 +34,17 @@ fl_clang      :=
 fl_gcc-asan   := $(SAN)
 fl_clang-asan := $(SAN)
 
-LIB_TESTS  := test_va_arena test_va_oom test_va_string test_va_string_core test_va_string_arena
+# Tests that need nothing but their own header: one pattern rule builds them, and they also run on
+# the ports (m32, mingw). A new library adds its tests/test_va_<mod>.c name here.
+STANDALONE_TESTS := test_va_arena test_va_hash
+LIB_TESTS  := $(STANDALONE_TESTS) test_va_oom test_va_string test_va_string_core test_va_string_arena
 EXAMPLES   := $(basename $(notdir $(wildcard examples/*.c)))
 
 HEADERS := $(wildcard include/*.h)
 
 # $(1)=tag. Rules for every binary of one variant.
 define VARIANT_RULES
-build/$(1)/test_va_arena: tests/test_va_arena.c $(HEADERS)
+$(addprefix build/$(1)/,$(STANDALONE_TESTS)): build/$(1)/%: tests/%.c $(HEADERS)
 	@mkdir -p $$(@D)
 	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) $$< -o $$@ -lm
 
@@ -166,7 +169,7 @@ $(addprefix valgrind-,$(VALGRIND_TESTS)): valgrind-%: build/gcc/%
 ## cov@Test: line coverage of include/, gated at COV_MIN percent
 COV_RAN := $(addprefix build/cov/,$(addsuffix .ran,$(LIB_TESTS)))
 
-build/cov/test_va_arena: tests/test_va_arena.c $(HEADERS)
+$(addprefix build/cov/,$(STANDALONE_TESTS)): build/cov/%: tests/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	gcc $(CFLAGS) --coverage $< -o $@ -lm
 
@@ -214,8 +217,8 @@ ports: $(PORT_TESTS)
 ## test-m32@Test: the arena suite and the standards smoke test as 32-bit x86 (size_t, alignment, overflow guards)
 test-m32:
 	@mkdir -p build/m32
-	@echo "== m32: test_va_arena, test_stds"
-	@gcc -m32 $(CFLAGS) tests/test_va_arena.c -o build/m32/test_va_arena -lm && build/m32/test_va_arena >/dev/null
+	@echo "== m32: $(STANDALONE_TESTS), test_stds"
+	@for t in $(STANDALONE_TESTS); do gcc -m32 $(CFLAGS) tests/$$t.c -o build/m32/$$t -lm && build/m32/$$t >/dev/null || exit 1; done
 	@gcc -m32 $(CFLAGS) tests/test_stds.c -o build/m32/test_stds -lm && build/m32/test_stds >/dev/null
 
 ## test-cxx@Test: the headers compiled as C++11, C++17 and C++20 with g++ and clang++
@@ -253,11 +256,11 @@ MINGW_CC := x86_64-w64-mingw32-gcc
 WINE := $(or $(shell command -v wine 2>/dev/null),$(shell command -v wine64 2>/dev/null),$(wildcard /usr/lib/wine/wine64),wine)
 test-mingw:
 	@mkdir -p build/mingw
-	@echo "== mingw: test_va_arena, test_stds (wine)"
-	@$(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/test_va_arena.c -o build/mingw/test_va_arena.exe
+	@echo "== mingw: $(STANDALONE_TESTS), test_stds (wine)"
+	@for t in $(STANDALONE_TESTS); do $(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/$$t.c -o build/mingw/$$t.exe || exit 1; done
 	@$(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/test_stds.c -o build/mingw/test_stds.exe
 	@export WINEDEBUG=-all WINEPREFIX=$$PWD/build/mingw/wine; \
-		$(WINE) build/mingw/test_va_arena.exe >/dev/null && $(WINE) build/mingw/test_stds.exe >/dev/null
+		for t in $(STANDALONE_TESTS) test_stds; do $(WINE) build/mingw/$$t.exe >/dev/null || exit 1; done
 
 # ---- quality -------------------------------------------------------------------------------
 
@@ -274,8 +277,8 @@ format-check:
 	clang-format --dry-run --Werror $(FIRST_PARTY)
 
 ## analyze@Quality: gcc -fanalyzer over the test TUs, then clang-tidy over tests and examples
-ANALYZE_GCC_TESTS := tests/impl.c tests/test_va_arena.c tests/test_va_oom.c
-TIDY_TESTS        := tests/impl.c tests/test_va_arena.c tests/test_va_oom.c tests/test_va_string.c tests/test_va_string_core.c tests/test_va_string_arena.c
+ANALYZE_GCC_TESTS := tests/impl.c $(addprefix tests/,$(addsuffix .c,$(STANDALONE_TESTS))) tests/test_va_oom.c
+TIDY_TESTS        := tests/impl.c $(addprefix tests/,$(addsuffix .c,$(STANDALONE_TESTS))) tests/test_va_oom.c tests/test_va_string.c tests/test_va_string_core.c tests/test_va_string_arena.c
 EXAMPLE_SRCS      := $(wildcard examples/*.c)
 ANALYZE_TARGETS   := $(addprefix analyze-gcc-,$(ANALYZE_GCC_TESTS) $(EXAMPLE_SRCS)) \
                      $(addprefix analyze-tidy-,$(TIDY_TESTS) $(EXAMPLE_SRCS))
