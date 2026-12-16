@@ -36,8 +36,10 @@ fl_clang-asan := $(SAN)
 
 # Tests that need nothing but their own header: one pattern rule builds them, and they also run on
 # the ports (m32, mingw). A new library adds its tests/test_va_<mod>.c name here.
-STANDALONE_TESTS := test_va_arena test_va_hash test_va_vec test_va_map test_va_bits test_va_bits_portable test_va_dsp
-LIB_TESTS  := $(STANDALONE_TESTS) test_va_oom test_va_string test_va_string_core test_va_string_arena
+STANDALONE_TESTS := test_va_arena test_va_hash test_va_vec test_va_map test_va_bits test_va_bits_portable test_va_dsp test_va_test test_va_oom
+# The string suites share tests/impl.c, which instantiates va_arena, va_string and va_test.
+STRING_TESTS     := test_va_string test_va_string_core test_va_string_arena
+LIB_TESTS  := $(STANDALONE_TESTS) $(STRING_TESTS)
 EXAMPLES   := $(basename $(notdir $(wildcard examples/*.c)))
 
 HEADERS := $(wildcard include/*.h)
@@ -50,14 +52,9 @@ $(addprefix build/$(1)/,$(STANDALONE_TESTS)): build/$(1)/%: tests/%.c $(HEADERS)
 
 build/$(1)/test_va_bits build/$(1)/test_va_bits_portable: tests/test_va_bits.h
 
-# test_va_oom builds both libraries itself, against a failing allocator.
-build/$(1)/test_va_oom: tests/test_va_oom.c $(HEADERS)
+$(addprefix build/$(1)/,$(STRING_TESTS)): build/$(1)/%: tests/%.c tests/impl.c $(HEADERS)
 	@mkdir -p $$(@D)
-	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STR_ARENA $$< -o $$@ -lcmocka -lm
-
-build/$(1)/test_va_string build/$(1)/test_va_string_core build/$(1)/test_va_string_arena: build/$(1)/%: tests/%.c tests/impl.c $(HEADERS)
-	@mkdir -p $$(@D)
-	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STR_ARENA tests/impl.c $$< -o $$@ -lcmocka -lm
+	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STR_ARENA tests/impl.c $$< -o $$@ -lm
 
 build/$(1)/check_commits: $(CK)/src/main.c $$(CK_LIB) $$(wildcard $(CK)/include/*.h) $(HEADERS)
 	@mkdir -p $$(@D)
@@ -177,13 +174,9 @@ $(addprefix build/cov/,$(STANDALONE_TESTS)): build/cov/%: tests/%.c $(HEADERS)
 
 build/cov/test_va_bits build/cov/test_va_bits_portable: tests/test_va_bits.h
 
-build/cov/test_va_oom: tests/test_va_oom.c $(HEADERS)
+$(addprefix build/cov/,$(STRING_TESTS)): build/cov/%: tests/%.c tests/impl.c $(HEADERS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) --coverage -DVA_STR_ARENA $< -o $@ -lcmocka -lm
-
-build/cov/test_va_string build/cov/test_va_string_core build/cov/test_va_string_arena: build/cov/%: tests/%.c tests/impl.c $(HEADERS)
-	@mkdir -p $(@D)
-	gcc $(CFLAGS) --coverage -DVA_STR_ARENA tests/impl.c $< -o $@ -lcmocka -lm
+	gcc $(CFLAGS) --coverage -DVA_STR_ARENA tests/impl.c $< -o $@ -lm
 
 build/cov/%.ran: build/cov/%
 	@cd build/cov && ./$* >/dev/null && touch $*.ran
@@ -209,8 +202,8 @@ $(addprefix stds-,$(STDS)): stds-%: tests/test_stds.c $(HEADERS)
 	@build/stds/$*
 
 # ---- ports: other word sizes, languages and platforms -----------------------------------------
-# The cmocka based string tests need a cmocka build per target, so the ports run the arena suite and
-# the smoke tests, which depend on the C library alone.
+# Every suite except the vendored commit checker's runs on the ports: va_test needs nothing but the
+# C library.
 
 PORT_TESTS := test-m32 test-cxx test-embedded test-arm test-mingw
 
@@ -221,8 +214,9 @@ ports: $(PORT_TESTS)
 ## test-m32@Test: the arena suite and the standards smoke test as 32-bit x86 (size_t, alignment, overflow guards)
 test-m32:
 	@mkdir -p build/m32
-	@echo "== m32: $(STANDALONE_TESTS), test_stds"
+	@echo "== m32: $(STANDALONE_TESTS) $(STRING_TESTS), test_stds"
 	@for t in $(STANDALONE_TESTS); do gcc -m32 $(CFLAGS) tests/$$t.c -o build/m32/$$t -lm && build/m32/$$t >/dev/null || exit 1; done
+	@for t in $(STRING_TESTS); do gcc -m32 $(CFLAGS) -DVA_STR_ARENA tests/impl.c tests/$$t.c -o build/m32/$$t -lm && build/m32/$$t >/dev/null || exit 1; done
 	@gcc -m32 $(CFLAGS) tests/test_stds.c -o build/m32/test_stds -lm && build/m32/test_stds >/dev/null
 
 ## test-cxx@Test: the headers compiled as C++11, C++17 and C++20 with g++ and clang++
@@ -239,10 +233,12 @@ $(foreach c,g++ clang++,$(addprefix cxx-$(c)-,$(CXX_STDS))): cxx-%: tests/test_c
 ## test-embedded@Test: VA_ARENA_NO_VM with an arena backed by a static pool, as 64-bit and 32-bit
 test-embedded:
 	@mkdir -p build/embedded
-	@echo "== embedded: gcc, gcc -m32, clang"
+	@echo "== embedded: gcc, gcc -m32, clang, and the string suites"
 	@gcc $(CFLAGS) tests/embedded_smoke.c -o build/embedded/gcc && build/embedded/gcc >/dev/null
 	@gcc -m32 $(CFLAGS) tests/embedded_smoke.c -o build/embedded/gcc32 && build/embedded/gcc32 >/dev/null
 	@clang $(CFLAGS) tests/embedded_smoke.c -o build/embedded/clang && build/embedded/clang >/dev/null
+	@for t in $(STRING_TESTS); do gcc $(CFLAGS) -DVA_STR_ARENA -DVA_ARENA_NO_VM tests/impl.c tests/$$t.c -o build/embedded/$$t -lm && build/embedded/$$t >/dev/null || exit 1; done
+	@for t in $(STRING_TESTS); do gcc -m32 $(CFLAGS) -DVA_STR_ARENA -DVA_ARENA_NO_VM tests/impl.c tests/$$t.c -o build/embedded/$${t}32 -lm && build/embedded/$${t}32 >/dev/null || exit 1; done
 
 ## test-arm@Test: ARM Cortex-M4 (arm-none-eabi-gcc): the NO_VM smoke test and both headers compile and link
 ARM_CC    := arm-none-eabi-gcc
@@ -253,18 +249,21 @@ test-arm:
 		echo "== arm: SKIPPED ($(ARM_CC) not installed; the dev image has it)"; exit 0; fi; \
 	mkdir -p build/arm; echo "== arm: cortex-m4"; \
 	$(ARM_CC) $(ARM_FLAGS) tests/embedded_smoke.c -o build/arm/embedded_smoke.elf && \
-	$(ARM_CC) $(ARM_FLAGS) -DVA_ARENA_NO_VM tests/test_stds.c -o build/arm/test_stds.elf -lm
+	$(ARM_CC) $(ARM_FLAGS) -DVA_ARENA_NO_VM tests/test_stds.c -o build/arm/test_stds.elf -lm && \
+	for t in $(STRING_TESTS) test_va_test; do \
+		$(ARM_CC) $(ARM_FLAGS) -DVA_STR_ARENA -DVA_ARENA_NO_VM $$([ $$t = test_va_test ] || echo tests/impl.c) tests/$$t.c -o build/arm/$$t.elf -lm || exit 1; done
 
-## test-mingw@Test: the arena suite and the standards smoke test built for Windows (mingw-w64), run under wine
+## test-mingw@Test: every library suite and the standards smoke test built for Windows (mingw-w64), run under wine
 MINGW_CC := x86_64-w64-mingw32-gcc
 WINE := $(or $(shell command -v wine 2>/dev/null),$(shell command -v wine64 2>/dev/null),$(wildcard /usr/lib/wine/wine64),wine)
 test-mingw:
 	@mkdir -p build/mingw
-	@echo "== mingw: $(STANDALONE_TESTS), test_stds (wine)"
+	@echo "== mingw: $(STANDALONE_TESTS) $(STRING_TESTS), test_stds (wine)"
 	@for t in $(STANDALONE_TESTS); do $(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/$$t.c -o build/mingw/$$t.exe || exit 1; done
+	@for t in $(STRING_TESTS); do $(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude -DVA_STR_ARENA tests/impl.c tests/$$t.c -o build/mingw/$$t.exe || exit 1; done
 	@$(MINGW_CC) -std=c11 -g -O0 -Wall -Wextra -Werror -Wpedantic -Iinclude tests/test_stds.c -o build/mingw/test_stds.exe
 	@export WINEDEBUG=-all WINEPREFIX=$$PWD/build/mingw/wine; \
-		for t in $(STANDALONE_TESTS) test_stds; do $(WINE) build/mingw/$$t.exe >/dev/null || exit 1; done
+		for t in $(STANDALONE_TESTS) $(STRING_TESTS) test_stds; do $(WINE) build/mingw/$$t.exe >/dev/null || exit 1; done
 
 # ---- quality -------------------------------------------------------------------------------
 
@@ -281,8 +280,8 @@ format-check:
 	clang-format --dry-run --Werror $(FIRST_PARTY)
 
 ## analyze@Quality: gcc -fanalyzer over the test TUs, then clang-tidy over tests and examples
-ANALYZE_GCC_TESTS := tests/impl.c $(addprefix tests/,$(addsuffix .c,$(STANDALONE_TESTS))) tests/test_va_oom.c
-TIDY_TESTS        := tests/impl.c $(addprefix tests/,$(addsuffix .c,$(STANDALONE_TESTS))) tests/test_va_oom.c tests/test_va_string.c tests/test_va_string_core.c tests/test_va_string_arena.c
+ANALYZE_GCC_TESTS := tests/impl.c $(addprefix tests/,$(addsuffix .c,$(STANDALONE_TESTS)))
+TIDY_TESTS        := tests/impl.c $(addprefix tests/,$(addsuffix .c,$(STANDALONE_TESTS) $(STRING_TESTS)))
 EXAMPLE_SRCS      := $(wildcard examples/*.c)
 ANALYZE_TARGETS   := $(addprefix analyze-gcc-,$(ANALYZE_GCC_TESTS) $(EXAMPLE_SRCS)) \
                      $(addprefix analyze-tidy-,$(TIDY_TESTS) $(EXAMPLE_SRCS))

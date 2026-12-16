@@ -43,7 +43,7 @@ Header versions are semver and independent of the repo `VERSION`. Commit scope i
 ## 4. Errors
 
 - Functions return `bool` (or `NULL` for pointers); results come back through out-parameters.
-- No `errno` contract, no `abort`, no printing.
+- No `errno` contract, no `abort`, no printing (`va_test` is the exception: reporting is its job).
 - `assert` only for documented programmer errors (undefined behaviour if violated).
 - `NULL` handles are tolerated where that is cheap.
 
@@ -89,8 +89,8 @@ A library is not merged until it has:
 Planned, in waves (a wave's libraries are built in the order listed):
 
 1. Containers: `va_hash`, `va_vec`, `va_map`.
-2. Infrastructure: `va_test` (dependency-free test harness that replaces cmocka, so the string
-   tests also run on m32, mingw, embedded and ARM).
+2. Infrastructure: `va_test` (done: the dependency-free test harness; the string and OOM tests use it
+   and run on m32, mingw, embedded and ARM).
 3. Text: `va_utf8`, `va_args` (CLI flags; replaces the hand-rolled `tools/commit-checker`
    options code).
 4. Engine and embedded: `va_pool` (fixed-block allocator), `va_ring` (SPSC ring buffer),

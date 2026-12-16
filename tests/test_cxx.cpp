@@ -24,11 +24,22 @@
 #define VA_DSP_IMPLEMENTATION
 #include "va_dsp.h"
 
+#define VA_TEST_IMPLEMENTATION
+#include "va_test.h"
+
 #define VA_VEC_IMPLEMENTATION
 #include "va_vec.h"
 
 #define VA_MAP_IMPLEMENTATION
 #include "va_map.h"
+
+static void
+harness_case(va_test_t *t)
+{
+	VA_TEST_INT_EQ(t, 2 + 2, 4);
+	VA_TEST_STR_EQ(t, "va", "va");
+	VA_TEST_NULL(t, nullptr);
+}
 
 int
 main()
@@ -79,6 +90,9 @@ main()
 	va_dsp_biquad_process(&filter, samples, 8);
 	va_dsp_f32_to_s16(samples, pcm, 8);
 	ok = ok && pcm[0] > 0 && va_dsp_peak(samples, 8) < 1.0f;
+
+	const va_test_case_t harness[] = {VA_TEST_CASE(harness_case)};
+	ok = ok && VA_TEST_RUN(harness) == 0;
 
 	std::puts(ok ? "test_cxx passed" : "test_cxx FAILED");
 	return ok ? 0 : 1;

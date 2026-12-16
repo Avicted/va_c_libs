@@ -11,6 +11,7 @@ Single-header (stb-style) C libraries, maintained in one place:
 | [`include/va_map.h`](include/va_map.h) | Hash map with fixed-size keys and values (open addressing, backward-shift delete, no tombstones), custom hash/eq, optional arena storage | C99 |
 | [`include/va_bits.h`](include/va_bits.h) | Bit ops (popcount, clz/ctz, rotate, pow2, log2), byte swaps and endian-independent load/store, bit fields, and a growable bitset with optional arena storage | C99 |
 | [`include/va_dsp.h`](include/va_dsp.h) | Audio signal basics on `float` samples: dB/gain/pan/mix/clip, conversion to and from u8/s16/s24/s32 and interleaving, RBJ biquad filters (low/high/band pass, notch, peak, shelves, all-pass) and a parameter smoother; allocates nothing, needs libm | C99 |
+| [`include/va_test.h`](include/va_test.h) | Unit-test harness with no dependencies: `VA_TEST_CASE` lists, assertions (true/false, int, pointer, string, memory) that print file:line and the values, a pass/fail summary; no `setjmp`, no allocation, output through `VA_TEST_PRINTF` | C99, `<stdio.h>` |
 
 Use them by copying the header(s) into your project: see [docs/VENDORING.md](docs/VENDORING.md).
 Rules for writing a new library (naming, errors, memory, testing bar, roadmap):
@@ -32,6 +33,8 @@ In exactly one translation unit per header:
 #include "va_bits.h"
 #define VA_DSP_IMPLEMENTATION
 #include "va_dsp.h"
+#define VA_TEST_IMPLEMENTATION
+#include "va_test.h"
 ```
 
 ## Platforms
@@ -45,7 +48,7 @@ In exactly one translation unit per header:
 | Embedded, no OS paging | `make test-embedded`: `VA_ARENA_NO_VM` and an arena in a static pool | runs natively, 64 and 32-bit |
 | ARM Cortex-M4 | `make test-arm`: compile and link with `arm-none-eabi-gcc` | built, not run |
 
-`make ports` runs all of them. The string library's cmocka tests run on the native targets only.
+`make ports` runs all of them. Every library suite, the string and out-of-memory tests included, runs on the ports (the ARM build is compile and link only); only the vendored commit checker still uses cmocka, on the native targets.
 
 Embedded recipe: define `VA_ARENA_NO_VM` (no `mmap`/`VirtualAlloc`; `va_arena_create_reserve` returns
 `NULL`) and point `VA_ARENA_MALLOC`/`VA_ARENA_REALLOC`/`VA_ARENA_FREE` at your own pool, then use
