@@ -21,6 +21,9 @@
 #define VA_BITS_IMPLEMENTATION
 #include "va_bits.h"
 
+#define VA_DSP_IMPLEMENTATION
+#include "va_dsp.h"
+
 #define VA_VEC_IMPLEMENTATION
 #include "va_vec.h"
 
@@ -67,6 +70,15 @@ main(void)
 	ok = ok && va_bits_set_next(&bits, 0, &first) && first == 70 && va_bits_popcount32(0xF0u) == 4 &&
 		 va_bits_bswap32(0x01020304u) == 0x04030201u && va_bits_next_pow2_32(5) == 8;
 	va_bits_set_free(&bits);
+
+	va_dsp_biquad_t filter;
+	va_dsp_biquad_init(&filter);
+	float samples[8] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+	int16_t pcm[8];
+	ok = ok && va_dsp_biquad_design(&filter, VA_DSP_BIQUAD_LOWPASS, 48000.0f, 1000.0f, 0.7071f, 0.0f);
+	va_dsp_biquad_process(&filter, samples, 8);
+	va_dsp_f32_to_s16(samples, pcm, 8);
+	ok = ok && pcm[0] > 0 && va_dsp_peak(samples, 8) < 1.0f;
 
 	puts(ok ? "test_stds passed" : "test_stds FAILED");
 	return ok ? 0 : 1;

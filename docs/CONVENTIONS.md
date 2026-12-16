@@ -27,7 +27,7 @@ Exactly one translation unit defines `VA_<MOD>_IMPLEMENTATION`.
 | Internal function / variable | `va_<mod>__name` (double underscore) | `va_arena__align_up` |
 | Internal macro | `VA_<MOD>__NAME` | `VA_ARENA__ASAN` |
 
-- `<mod>` is short and unique: `arena`, `str`, `vec`, `map`, `bits`, `hash`, `utf8`, `b64`, `fs`,
+- `<mod>` is short and unique: `arena`, `str`, `vec`, `map`, `bits`, `dsp`, `hash`, `utf8`, `b64`, `fs`,
   `time`, `log`, `proc`, `test`.
 - Never follow a bare `va_` with a `<stdarg.h>` word (`va_start`, `va_end`, `va_copy`, `va_arg`,
   `va_list`).

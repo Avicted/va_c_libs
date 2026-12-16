@@ -10,6 +10,7 @@ Single-header (stb-style) C libraries, maintained in one place:
 | [`include/va_vec.h`](include/va_vec.h) | Typed growable array (`VA_VEC_T(type)`): push/pop/insert/remove/resize, overflow-checked, optional arena-backed storage | C99 |
 | [`include/va_map.h`](include/va_map.h) | Hash map with fixed-size keys and values (open addressing, backward-shift delete, no tombstones), custom hash/eq, optional arena storage | C99 |
 | [`include/va_bits.h`](include/va_bits.h) | Bit ops (popcount, clz/ctz, rotate, pow2, log2), byte swaps and endian-independent load/store, bit fields, and a growable bitset with optional arena storage | C99 |
+| [`include/va_dsp.h`](include/va_dsp.h) | Audio signal basics on `float` samples: dB/gain/pan/mix/clip, conversion to and from u8/s16/s24/s32 and interleaving, RBJ biquad filters (low/high/band pass, notch, peak, shelves, all-pass) and a parameter smoother; allocates nothing, needs libm | C99 |
 
 Use them by copying the header(s) into your project: see [docs/VENDORING.md](docs/VENDORING.md).
 Rules for writing a new library (naming, errors, memory, testing bar, roadmap):
@@ -29,6 +30,8 @@ In exactly one translation unit per header:
 #include "va_map.h"
 #define VA_BITS_IMPLEMENTATION
 #include "va_bits.h"
+#define VA_DSP_IMPLEMENTATION
+#include "va_dsp.h"
 ```
 
 ## Platforms

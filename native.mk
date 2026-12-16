@@ -36,7 +36,7 @@ fl_clang-asan := $(SAN)
 
 # Tests that need nothing but their own header: one pattern rule builds them, and they also run on
 # the ports (m32, mingw). A new library adds its tests/test_va_<mod>.c name here.
-STANDALONE_TESTS := test_va_arena test_va_hash test_va_vec test_va_map test_va_bits test_va_bits_portable
+STANDALONE_TESTS := test_va_arena test_va_hash test_va_vec test_va_map test_va_bits test_va_bits_portable test_va_dsp
 LIB_TESTS  := $(STANDALONE_TESTS) test_va_oom test_va_string test_va_string_core test_va_string_arena
 EXAMPLES   := $(basename $(notdir $(wildcard examples/*.c)))
 
@@ -253,7 +253,7 @@ test-arm:
 		echo "== arm: SKIPPED ($(ARM_CC) not installed; the dev image has it)"; exit 0; fi; \
 	mkdir -p build/arm; echo "== arm: cortex-m4"; \
 	$(ARM_CC) $(ARM_FLAGS) tests/embedded_smoke.c -o build/arm/embedded_smoke.elf && \
-	$(ARM_CC) $(ARM_FLAGS) -DVA_ARENA_NO_VM tests/test_stds.c -o build/arm/test_stds.elf
+	$(ARM_CC) $(ARM_FLAGS) -DVA_ARENA_NO_VM tests/test_stds.c -o build/arm/test_stds.elf -lm
 
 ## test-mingw@Test: the arena suite and the standards smoke test built for Windows (mingw-w64), run under wine
 MINGW_CC := x86_64-w64-mingw32-gcc

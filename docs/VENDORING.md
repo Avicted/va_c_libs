@@ -1,6 +1,6 @@
 # Using the libraries in another project
 
-Copy the headers you need (`include/va_arena.h`, `include/va_string.h`, `include/va_hash.h`, `include/va_vec.h`, `include/va_map.h`, `include/va_bits.h`) into the project (e.g. `third_party/va/`)
+Copy the headers you need (`include/va_arena.h`, `include/va_string.h`, `include/va_hash.h`, `include/va_vec.h`, `include/va_map.h`, `include/va_bits.h`, `include/va_dsp.h`) into the project (e.g. `third_party/va/`)
 and stamp the version next to them so the copy can be traced back:
 
 ```sh
@@ -25,3 +25,4 @@ its allocator with `VA_VEC_MALLOC`/`VA_VEC_REALLOC`/`VA_VEC_FREE`. `va_map.h` wo
 `VA_MAP_ARENA` (adds an `arena` field to `va_map_t`) and `VA_MAP_MALLOC`/`VA_MAP_FREE`.
 `va_bits.h` too, for its bitset: `VA_BITS_ARENA` and `VA_BITS_MALLOC`/`VA_BITS_REALLOC`/`VA_BITS_FREE`;
 its scalar functions need no implementation and no configuration.
+`va_dsp.h` needs no configuration and allocates nothing; link it with `-lm`.
