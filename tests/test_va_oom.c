@@ -66,6 +66,12 @@ oom_realloc(void *p, size_t n)
 #define VA_STR_IMPLEMENTATION
 #include "va_string.h"
 
+#define VA_MAP_ARENA
+#define VA_MAP_MALLOC(sz) oom_malloc(sz)
+#define VA_MAP_FREE(p)	  free(p)
+#define VA_MAP_IMPLEMENTATION
+#include "va_map.h"
+
 #define VA_VEC_ARENA
 #define VA_VEC_MALLOC(sz)	  oom_malloc(sz)
 #define VA_VEC_REALLOC(p, sz) oom_realloc(p, sz)
@@ -350,6 +356,77 @@ op_arena_builder_replace_all(void)
 	return ok;
 }
 
+/* ---- map ---- */
+
+/* Every key 0..count-1 is present with its own value, and nothing else is. */
+static bool
+map_sane(va_map_t *m, uint32_t count)
+{
+	if (m->len != count)
+	{
+		return false;
+	}
+	for (uint32_t k = 0; k < count; k++)
+	{
+		int *v = (int *)va_map_get(m, &k);
+		if (v == NULL || *v != (int)k * 3)
+		{
+			return false;
+		}
+	}
+	uint32_t absent = count;
+	return va_map_get(m, &absent) == NULL;
+}
+
+static bool
+op_map_put(void)
+{
+	va_map_t m;
+	va_map_init(&m, sizeof(uint32_t), sizeof(int), NULL, NULL);
+	bool ok = true;
+	for (uint32_t k = 0; k < 60 && ok; k++)
+	{
+		int v = (int)k * 3;
+		ok = va_map_put(&m, &k, &v);
+		assert_true(map_sane(&m, ok ? k + 1 : k));
+	}
+	va_map_free(&m);
+	return ok;
+}
+
+static bool
+op_map_reserve(void)
+{
+	va_map_t m;
+	va_map_init(&m, sizeof(uint32_t), sizeof(int), NULL, NULL);
+	bool ok = va_map_reserve(&m, 5) && va_map_reserve(&m, 100);
+	assert_true(map_sane(&m, 0));
+	va_map_free(&m);
+	return ok;
+}
+
+static bool
+op_map_arena(void)
+{
+	va_arena_t *a = va_arena_create(64 * 1024);
+	if (!a)
+	{
+		return false;
+	}
+	va_map_t m;
+	va_map_init(&m, sizeof(uint32_t), sizeof(int), NULL, NULL);
+	va_map_use_arena(&m, a);
+	bool ok = true;
+	for (uint32_t k = 0; k < 60 && ok; k++)
+	{
+		int v = (int)k * 3;
+		ok = va_map_put(&m, &k, &v);
+		assert_true(map_sane(&m, ok ? k + 1 : k));
+	}
+	va_arena_destroy(&a);
+	return ok;
+}
+
 /* ---- vec ---- */
 
 typedef VA_VEC_T(int) int_vec_t;
@@ -464,6 +541,9 @@ SWEEP_TEST(json_escaped)
 SWEEP_TEST(unescaped)
 SWEEP_TEST(arena_builder)
 SWEEP_TEST(arena_builder_replace_all)
+SWEEP_TEST(map_put)
+SWEEP_TEST(map_reserve)
+SWEEP_TEST(map_arena)
 SWEEP_TEST(vec_push)
 SWEEP_TEST(vec_reserve_resize)
 SWEEP_TEST(vec_insert)
@@ -539,6 +619,9 @@ main(void)
 		cmocka_unit_test(test_oom_unescaped),
 		cmocka_unit_test(test_oom_arena_builder),
 		cmocka_unit_test(test_oom_arena_builder_replace_all),
+		cmocka_unit_test(test_oom_map_put),
+		cmocka_unit_test(test_oom_map_reserve),
+		cmocka_unit_test(test_oom_map_arena),
 		cmocka_unit_test(test_oom_vec_push),
 		cmocka_unit_test(test_oom_vec_reserve_resize),
 		cmocka_unit_test(test_oom_vec_insert),

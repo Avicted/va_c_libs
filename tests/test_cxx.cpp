@@ -21,6 +21,9 @@
 #define VA_VEC_IMPLEMENTATION
 #include "va_vec.h"
 
+#define VA_MAP_IMPLEMENTATION
+#include "va_map.h"
+
 int
 main()
 {
@@ -43,6 +46,15 @@ main()
 	VA_VEC_T(int) vec = VA_VEC_INIT;
 	ok = ok && VA_VEC_PUSH(&vec, 1) && VA_VEC_PUSH(&vec, 2) && VA_VEC_POP(&vec) == 2 && vec.len == 1;
 	VA_VEC_DESTROY(&vec);
+
+	va_map_t map;
+	va_map_init(&map, sizeof(int), sizeof(int), NULL, NULL);
+	int key = 4;
+	int value = 16;
+	ok = ok && va_map_put(&map, &key, &value);
+	int *got = (int *)va_map_get(&map, &key);
+	ok = ok && got != nullptr && *got == 16 && map.len == 1;
+	va_map_free(&map);
 
 	std::puts(ok ? "test_cxx passed" : "test_cxx FAILED");
 	return ok ? 0 : 1;

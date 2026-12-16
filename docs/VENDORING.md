@@ -1,6 +1,6 @@
 # Using the libraries in another project
 
-Copy the headers you need (`include/va_arena.h`, `include/va_string.h`, `include/va_hash.h`, `include/va_vec.h`) into the project (e.g. `third_party/va/`)
+Copy the headers you need (`include/va_arena.h`, `include/va_string.h`, `include/va_hash.h`, `include/va_vec.h`, `include/va_map.h`) into the project (e.g. `third_party/va/`)
 and stamp the version next to them so the copy can be traced back:
 
 ```sh
@@ -21,4 +21,5 @@ how SDL-based projects use `SDL_malloc` without editing the header.
 
 `va_vec.h` can keep its storage in an arena the same way: define `VA_VEC_ARENA` for every
 translation unit that shares a vector type (it adds an `arena` field to `VA_VEC_T`), and replace
-its allocator with `VA_VEC_MALLOC`/`VA_VEC_REALLOC`/`VA_VEC_FREE`.
+its allocator with `VA_VEC_MALLOC`/`VA_VEC_REALLOC`/`VA_VEC_FREE`. `va_map.h` works alike:
+`VA_MAP_ARENA` (adds an `arena` field to `va_map_t`) and `VA_MAP_MALLOC`/`VA_MAP_FREE`.
