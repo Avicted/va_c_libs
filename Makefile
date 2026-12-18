@@ -19,7 +19,7 @@ YELLOW := \033[33m
 ## help: Show available commands
 .PHONY: help
 help:
-	@printf "\n$(BOLD)victor's C library $(VERSION)$(RESET) (JOBS=n, default cores-1; NATIVE=1: no docker):\n"
+	@printf "\n$(BOLD)va_c_libs $(VERSION)$(RESET) (JOBS=n, default cores-1; NATIVE=1: no docker):\n"
 	@for cat in Build Test Quality Hooks Release; do \
 		printf "\n$(YELLOW)$(BOLD)%s$(RESET)\n" "$$cat"; \
 		grep -hE "^## [^@:]+@$$cat: " Makefile native.mk | \
@@ -106,7 +106,7 @@ shell: dev-image
 	docker run --rm --init -it --user $(shell id -u):$(shell id -g) -e HOME=$(WORKSPACE)/build/home \
 		-v $(CURDIR):$(WORKSPACE) -v $(CURDIR)/build-docker:$(WORKSPACE)/build $(DEV_IMAGE) bash
 
-DEV_GOALS := names build examples test asan valgrind cov fuzz fuzz-build test-stds format format-check analyze lint commit-check check
+DEV_GOALS := names build examples test asan valgrind cov fuzz fuzz-build test-stds ports test-m32 test-cxx test-embedded test-arm test-mingw format format-check analyze lint commit-check check
 .PHONY: $(DEV_GOALS)
 $(DEV_GOALS): dev-image
 	$(DEV_MAKE) $@
