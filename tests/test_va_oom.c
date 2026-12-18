@@ -468,7 +468,8 @@ op_bits_resize(void)
 	va_bits_set_init(&s);
 	size_t expect = 0;
 	bool ok = true;
-	for (size_t n = 100; n <= 1000 && ok; n += 300)
+	bool sane = true;
+	for (size_t n = 100; n <= 1000 && ok && sane; n += 300)
 	{
 		ok = va_bits_set_resize(&s, n);
 		/* a failure leaves the set as it was: same size, the marked bit still there */
@@ -477,10 +478,10 @@ op_bits_resize(void)
 			expect = n;
 			va_bits_set_put(&s, 7);
 		}
-		OOM_ASSERT(s.nbits == expect);
-		OOM_ASSERT(va_bits_set_count(&s) == (expect > 0 ? 1u : 0u));
+		sane = s.nbits == expect && va_bits_set_count(&s) == (expect > 0 ? 1u : 0u);
 	}
-	va_bits_set_free(&s);
+	va_bits_set_free(&s); /* free before asserting: OOM_ASSERT returns early */
+	OOM_ASSERT(sane);
 	return ok;
 }
 
