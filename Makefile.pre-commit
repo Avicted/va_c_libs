@@ -1,4 +1,4 @@
-# Runs the prek (pre-commit) hooks and the commit checker in the dev container, so the host needs
+# Runs the prek (pre-commit) hooks in the dev container, so the host needs
 # only make + docker (no prek, clang-format, shellcheck or hadolint). Use it as:
 #   make -f Makefile.pre-commit pre-commit-pr-run FROM_REF=<hash|branch> TO_REF=<hash|branch|HEAD>
 DEV_IMAGE ?= va-c-libs-dev

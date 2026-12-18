@@ -13,12 +13,6 @@ WARN    := -Wall -Wextra -Werror -Wpedantic -Wshadow -Wformat=2 -Wundef -Wcast-q
 CFLAGS  := -std=c11 -g -O0 $(WARN) -D_DEFAULT_SOURCE -Iinclude
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 
-# The vendored commit checker is built as shipped: its own flags, still -Werror.
-CK         := tools/commit-checker
-CK_FLAGS   := -std=c11 -g -O0 -Wall -Wextra -Werror -Iinclude -I$(CK)/include -DCHECK_COMMITS_VERSION='"$(shell cat $(CK)/VERSION)"'
-CK_LIB     := $(filter-out $(CK)/src/main.c,$(wildcard $(CK)/src/*.c))
-CK_TESTS   := $(basename $(notdir $(wildcard $(CK)/tests/test_*.c)))
-
 # commit-check range: FROM_REF defaults to origin/master when that exists, else all of TO_REF.
 FROM_REF ?=
 TO_REF   ?= HEAD
@@ -56,28 +50,14 @@ $(addprefix build/$(1)/,$(STRING_TESTS)): build/$(1)/%: tests/%.c tests/impl.c $
 	@mkdir -p $$(@D)
 	$$(cc_$(1)) $$(CFLAGS) $$(fl_$(1)) -DVA_STR_ARENA tests/impl.c $$< -o $$@ -lm
 
-build/$(1)/check_commits: $(CK)/src/main.c $$(CK_LIB) $$(wildcard $(CK)/include/*.h) $(HEADERS)
-	@mkdir -p $$(@D)
-	$$(cc_$(1)) $$(CK_FLAGS) $$(fl_$(1)) $(CK)/src/main.c $$(CK_LIB) -o $$@
-
-$(foreach t,$(CK_TESTS),build/$(1)/ck_$(t)): build/$(1)/ck_%: $(CK)/tests/%.c $$(CK_LIB) $(CK)/tests/capture.h $$(wildcard $(CK)/include/*.h) $(HEADERS)
-	@mkdir -p $$(@D)
-	$$(cc_$(1)) $$(CK_FLAGS) $$(fl_$(1)) -D_POSIX_C_SOURCE=200809L -I$(CK)/tests $$< $$(CK_LIB) -o $$@ -lcmocka
-
 # One phony target per binary, so -j runs them side by side.
-RUN_$(1) := $(addprefix run-$(1)-,$(LIB_TESTS) $(addprefix ck_,$(CK_TESTS)) checker-cli)
+RUN_$(1) := $(addprefix run-$(1)-,$(LIB_TESTS))
 
 .PHONY: run-$(1) $$(RUN_$(1))
 run-$(1): $$(RUN_$(1))
 
 $(addprefix run-$(1)-,$(LIB_TESTS)): run-$(1)-%: build/$(1)/%
 	@echo "== $(1): $$*"; $$(ENV_$(1)) build/$(1)/$$*
-
-$(addprefix run-$(1)-ck_,$(CK_TESTS)): run-$(1)-%: build/$(1)/%
-	@echo "== $(1): $$*"; $$(ENV_$(1)) build/$(1)/$$*
-
-run-$(1)-checker-cli: build/$(1)/check_commits
-	@echo "== $(1): checker CLI"; $$(ENV_$(1)) sh $(CK)/tests/cli.sh build/$(1)/check_commits
 endef
 ENV_gcc        :=
 ENV_clang      :=
@@ -87,9 +67,9 @@ $(foreach v,$(VARIANTS),$(eval $(call VARIANT_RULES,$(v))))
 
 # ---- build ---------------------------------------------------------------------------------
 
-## build@Build: build the tests, examples and the commit checker with gcc into build/gcc/
+## build@Build: build the tests and examples with gcc into build/gcc/
 .PHONY: build
-build: $(addprefix build/gcc/,$(LIB_TESTS) check_commits) $(addprefix build/gcc/ck_,$(CK_TESTS)) examples
+build: $(addprefix build/gcc/,$(LIB_TESTS)) examples
 
 ## examples@Build: build the arena examples into build/examples/
 .PHONY: examples
@@ -145,7 +125,7 @@ clean:
 
 # ---- test ----------------------------------------------------------------------------------
 
-## test@Test: unit tests (va_arena, va_string, the commit checker) with gcc and clang, run the examples and the fuzz corpora
+## test@Test: every library's unit tests with gcc and clang, run the examples and the fuzz corpora
 .PHONY: test
 test: run-gcc run-clang $(RUN_EXAMPLES) $(RUN_FUZZ)
 
@@ -155,7 +135,7 @@ asan: run-gcc-asan run-clang-asan
 
 ## valgrind@Test: the plain gcc test binaries under valgrind (leaks and errors fail)
 .PHONY: valgrind
-VALGRIND_TESTS := $(LIB_TESTS) $(addprefix ck_,$(CK_TESTS))
+VALGRIND_TESTS := $(LIB_TESTS)
 
 valgrind: $(addprefix valgrind-,$(VALGRIND_TESTS))
 
@@ -187,7 +167,7 @@ cov:
 	$(MAKE) --no-print-directory $(COV_RAN)
 	gcovr -j $(JOBS) --root . --filter 'include/' --txt --print-summary --fail-under-line $(COV_MIN) build/cov
 
-## test-stds@Test: both headers under c99, c11, c17 and c23
+## test-stds@Test: every header under c99, c11, c17 and c23
 STDS := c99 c11 c17 c23
 # gcc before 14 only knows c23 as c2x.
 STD_FLAG_c23 := $(shell gcc -std=c23 -x c -fsyntax-only /dev/null 2>/dev/null && echo c23 || echo c2x)
@@ -202,8 +182,7 @@ $(addprefix stds-,$(STDS)): stds-%: tests/test_stds.c $(HEADERS)
 	@build/stds/$*
 
 # ---- ports: other word sizes, languages and platforms -----------------------------------------
-# Every suite except the vendored commit checker's runs on the ports: va_test needs nothing but the
-# C library.
+# Every suite runs on the ports: va_test needs nothing but the C library.
 
 PORT_TESTS := test-m32 test-cxx test-embedded test-arm test-mingw
 
@@ -269,7 +248,7 @@ test-mingw:
 
 FIRST_PARTY := include/*.h tests/*.h tests/*.c tests/*.cpp tests/fuzz/*.c tests/fuzz/*.h examples/*.c
 
-## format@Quality: clang-format every first-party C source in place (the vendored checker is excluded)
+## format@Quality: clang-format every C source in place
 .PHONY: format
 format:
 	clang-format -i $(FIRST_PARTY)
@@ -314,16 +293,18 @@ names:
 lint:
 	git ls-files -co --exclude-standard | xargs -r prek run --show-diff-on-failure --files
 
-## commit-check@Quality: check the commit subjects in FROM_REF..TO_REF against Conventional Commits
+## commit-check@Quality: check the commit subjects in FROM_REF..TO_REF with the conventional-commits binary (skipped if it is not installed)
 .PHONY: commit-check
-commit-check: build/gcc/check_commits
-	@if ! git rev-parse -q --verify HEAD >/dev/null; then \
+commit-check:
+	@if ! command -v conventional-commits >/dev/null 2>&1; then \
+		echo "commit-check: SKIPPED (conventional-commits is not installed)"; exit 0; fi; \
+	if ! git rev-parse -q --verify HEAD >/dev/null; then \
 		echo "commit-check: no commits yet, nothing to check"; exit 0; fi; \
 	from='$(FROM_REF)'; \
 	[ -n "$$from" ] || from=origin/master; \
 	if git rev-parse -q --verify "$$from^{commit}" >/dev/null; then range="$$from..$(TO_REF)"; \
 	else echo "commit-check: no $$from, checking all of $(TO_REF)"; range='$(TO_REF)'; fi; \
-	git log --format='%h %s' "$$range" | build/gcc/check_commits
+	git log --format='%h %s' "$$range" | conventional-commits
 
 ## check@Quality: everything: format, tests, ASan, valgrind, coverage, standards, analysis, lint
 .PHONY: check

@@ -23,7 +23,6 @@ RUN <<EOF
         gdb \
         git \
         libclang-rt-dev \
-        libcmocka-dev \
         make \
         pkgconf \
         python3 \

@@ -91,8 +91,7 @@ Planned, in waves (a wave's libraries are built in the order listed):
 1. Containers: `va_hash`, `va_vec`, `va_map`.
 2. Infrastructure: `va_test` (done: the dependency-free test harness; the string and OOM tests use it
    and run on m32, mingw, embedded and ARM).
-3. Text: `va_utf8`, `va_args` (CLI flags; replaces the hand-rolled `tools/commit-checker`
-   options code).
+3. Text: `va_utf8`, `va_args` (CLI flags).
 4. Engine and embedded: `va_pool` (fixed-block allocator), `va_ring` (SPSC ring buffer),
    `va_rand` (PCG, xoshiro).
 5. OS layer: `va_time`, `va_fs`, `va_proc`, `va_log` (POSIX and Win32, with `VA_<MOD>_NO_OS`).
