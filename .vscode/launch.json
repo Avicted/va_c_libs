@@ -26,13 +26,13 @@
 			"id": "unitTest",
 			"type": "pickString",
 			"description": "test executable",
-			"options": ["test_va_arena", "test_va_string", "test_va_string_core", "test_va_string_arena", "check_commits"]
+			"options": ["test_va_arena", "test_va_string", "test_va_string_core", "test_va_string_arena", "test_va_hash", "test_va_vec", "test_va_map", "test_va_bits", "test_va_bits_portable", "test_va_dsp", "test_va_test", "test_va_oom"]
 		},
 		{
 			"id": "example",
 			"type": "pickString",
 			"description": "example",
-			"options": ["arena_basic", "arena_aligned", "arena_lifetimes", "string_views", "string_builder", "string_arena"]
+			"options": ["arena_aligned", "arena_basic", "arena_lifetimes", "bits_basic", "bits_set", "dsp_convert", "dsp_filter", "hash_basic", "map_arena", "map_basic", "string_arena", "string_builder", "string_views", "test_basic", "vec_arena", "vec_basic"]
 		}
 	]
 }
